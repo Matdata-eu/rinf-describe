@@ -6,7 +6,7 @@ Atlas's public API for the search box.
 
 ```
 ERA SPARQL + dataset explorer ──> describe-api ──> describe-web :8090
-RINF Atlas /api/search ─────────┘
+RINF Atlas 2.x search ──────────┘
 ```
 
 ## Start it
@@ -42,7 +42,7 @@ git tag v1.3.0 && git push origin v1.3.0
 | `DESCRIBE_CACHE_ENTRIES` | `2000` | Answers kept in the API's memory |
 | `DESCRIBE_RATE_LIMIT` | `10` | Requests per second per client to `/api/` and the sitemaps (bursts of four times that); `off`: no limit. Web container |
 | `DESCRIBE_TRUSTED_PROXIES` | empty | Reverse proxies in front of the web container (addresses or CIDR ranges, comma separated), whose `X-Forwarded-For` names the client. Web container |
-| `DESCRIBE_ATLAS_URL` | `https://rinf-atlas.matdata.eu` | RINF Atlas for the search box and the "Open in RINF Atlas" button; empty: IRIs only, no button |
+| `DESCRIBE_ATLAS_URL` | `https://rinf-atlas.matdata.eu` | RINF Atlas (2.0 or later) for the search box and the "Open in RINF Atlas" button; empty: IRIs only, no button |
 | `DESCRIBE_PUBLIC_URL` | empty | Public address: canonical links, sitemaps, search engines ([seo.md](seo.md)) |
 | `DESCRIBE_SITEMAP_DIR` | a temporary folder | Where the API writes the sitemaps it builds once a day (about 200 MB for PROD) |
 

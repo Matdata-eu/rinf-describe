@@ -1,5 +1,8 @@
-"""RINF Atlas's public search API, for the search box: names of sections of line, tracks
-and the other classes with a page layout, found in Atlas's full-text index."""
+"""RINF Atlas's public search, for the search box: names of sections of line, tracks and the
+other classes with a page layout, found in Atlas's full-text index.
+
+Atlas 2.x serves its search through TripleTrail's map API at `/tt/{env}/tiles/features`
+(Atlas 1.x's `/api/search` is gone). The class keys come from Atlas's `/api/meta`."""
 from __future__ import annotations
 
 import time
@@ -9,29 +12,53 @@ import httpx
 _client = httpx.Client(headers={"Accept": "application/json",
                                 "User-Agent": "rinf-describe (+https://github.com/Matdata-eu/rinf-describe)"},
                        timeout=10.0)
-_meta: dict[tuple[str, str], tuple[float, dict[str, str]]] = {}
+_meta: dict[tuple[str, str], tuple[float, dict[str, tuple[str, int]]]] = {}
+
+# TripleTrail lists the features collection by collection, in the order asked, so a few more
+# than `limit` are fetched and ranked here (see `_rank`).
+_FETCH_FACTOR = 3
+_FETCH_MAX = 150
 
 
-def class_keys(base: str, env: str) -> dict[str, str]:
-    """Atlas's class key of each class IRI it maps, kept for an hour."""
+def class_keys(base: str, env: str) -> dict[str, tuple[str, int]]:
+    """Atlas's (class key, feature count) of each class IRI it maps, kept for an hour."""
     hit = _meta.get((base, env))
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
     r = _client.get(f"{base}/api/meta", params={"env": env})
     r.raise_for_status()
-    keys = {c["class_iri"]: c["class"] for c in r.json().get("classes", []) if c.get("class_iri")}
+    keys = {c["class_iri"]: (c["class"], c.get("count") or 0)
+            for c in r.json().get("classes", []) if c.get("class_iri") and c.get("class")}
     _meta[(base, env)] = (time.time(), keys)
     return keys
+
+
+def _rank(label: str | None, q: str) -> int:
+    """0 = the name is the query, 1 = starts with it, 2 = a word starts with it, 3 = other."""
+    name, q = (label or "").casefold(), q.casefold().strip()
+    if name == q:
+        return 0
+    if name.startswith(q):
+        return 1
+    if any(w.startswith(q) for w in name.replace("|", " ").replace("-", " ").split()):
+        return 2
+    return 3
 
 
 def search(base: str, env: str, q: str, classes: list[str], limit: int) -> list[dict]:
     """[{iri, label, class}] of the resources of `classes` whose name matches q, best first."""
     keys = class_keys(base, env)
-    wanted = [keys[c] for c in classes if c in keys]
+    # Smaller classes first, so that tracks and signals (hundreds of thousands) do not fill
+    # the page before operational points, tunnels or sections of line get a turn.
+    wanted = sorted({keys[c] for c in classes if c in keys}, key=lambda kc: (kc[1], kc[0]))
     if not wanted:
         return []
-    iri_of = {k: c for c, k in keys.items()}
-    r = _client.post(f"{base}/api/search", json={"env": env, "q": q, "classes": wanted, "limit": limit})
+    iri_of = {k: c for c, (k, _) in keys.items()}
+    params = [("collection", k) for k, _ in wanted]
+    params += [("q", q), ("limit", str(min(limit * _FETCH_FACTOR, _FETCH_MAX)))]
+    r = _client.get(f"{base}/tt/{env}/tiles/features", params=params)
     r.raise_for_status()
-    return [{"iri": i["iri"], "label": i.get("label"), "class": iri_of.get(i.get("class"))}
-            for i in r.json().get("items", [])]
+    hits = [{"iri": f["iri"], "label": f.get("label"), "class": iri_of.get(f.get("collection")) or f.get("class")}
+            for f in r.json().get("features", []) if f.get("iri")]
+    hits.sort(key=lambda h: _rank(h["label"], q))  # stable: Atlas's order within a rank
+    return hits[:limit]
