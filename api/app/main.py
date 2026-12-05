@@ -68,7 +68,8 @@ GRAPH_MAX = 200
 
 dset: shapes.DescribeSet = shapes.DescribeSet([], {})
 shape_error: str | None = None  # why the shapes did not load, for /api/health
-_cache = TTLCache(int(os.environ.get("DESCRIBE_CACHE_ENTRIES", "2000")))
+_cache = TTLCache(int(os.environ.get("DESCRIBE_CACHE_ENTRIES", "2000")),
+                  int(float(os.environ.get("DESCRIBE_CACHE_MB", "64")) * 1024 * 1024) or None)
 ontologies = ontology.Cache()
 
 

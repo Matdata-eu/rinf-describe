@@ -21,6 +21,7 @@ services:
       # Limits on what one instance asks of ERA's endpoint (docs/deploy.md).
       DESCRIBE_MAX_QUERIES: ${DESCRIBE_MAX_QUERIES:-16}
       DESCRIBE_CACHE_ENTRIES: ${DESCRIBE_CACHE_ENTRIES:-2000}
+      DESCRIBE_CACHE_MB: ${DESCRIBE_CACHE_MB:-64}
       DESCRIBE_ATLAS_URL: ${DESCRIBE_ATLAS_URL-https://rinf-atlas.matdata.eu}
       # With a public address the API serves the sitemaps of the describe pages (docs/seo.md).
       DESCRIBE_PUBLIC_URL: ${DESCRIBE_PUBLIC_URL:-}
@@ -28,6 +29,10 @@ services:
       DESCRIBE_SITEMAP_DIR: /var/cache/describe/sitemaps
     volumes:
       - sitemaps:/var/cache/describe/sitemaps
+    # Swap no further than the limit: past it the API fails fast and restarts instead of
+    # thrashing swap for minutes (#25, docs/deploy.md).
+    mem_limit: ${DESCRIBE_API_MEMORY:-1g}
+    memswap_limit: ${DESCRIBE_API_MEMORY:-1g}
 
   describe-web:
     image: ${DESCRIBE_IMAGE:-ghcr.io/matdata-eu/rinf-describe}-web:${DESCRIBE_VERSION:-latest}

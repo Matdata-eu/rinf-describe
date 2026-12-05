@@ -13,6 +13,7 @@ A page takes three rounds of queries, each run in parallel:
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections import defaultdict
 from collections.abc import Callable
@@ -179,86 +180,102 @@ def query(graph: str | None, parts: list[str]) -> str:
 
 def assemble(ds: DocShape, bindings: list[dict]) -> dict:
     """The describe document of one resource from the bindings of its branches."""
-    vals: dict[str, list] = {}                            # v|row, i|row, p|row|name, s|name
-    kids: dict[str, dict[str, list]] = defaultdict(dict)  # o|row, c|row|col -> child -> values
-    props: dict[str, dict[tuple, list]] = defaultdict(dict)  # x|row, y|row -> (p, via, of) -> values
-    deep: dict[str, dict[str, dict[str, list]]] = defaultdict(lambda: defaultdict(dict))  # a|row|col -> item -> child -> values
-    weights: dict[str, dict[str, float]] = defaultdict(dict)  # w|row -> child -> weight
-    for b in bindings:
-        k = b["k"]["value"]
-        v = term(b.get("v"))
-        if k[0] == "a":
-            x, c = b.get("x"), b.get("c")
-            if x and c and x["type"] == c["type"] == "uri":
-                lst = deep[k][x["value"]].setdefault(c["value"], [])
+    a = Assembler(ds)
+    a.feed(bindings)
+    return a.doc()
+
+
+class Assembler:
+    """Builds the describe document of one resource from its branches' bindings, fed one query
+    result at a time so a page never holds every result at once (#25)."""
+
+    def __init__(self, ds: DocShape) -> None:
+        self.ds = ds
+        self.vals: dict[str, list] = {}                            # v|row, i|row, p|row|name, s|name
+        self.kids: dict[str, dict[str, list]] = defaultdict(dict)  # o|row, c|row|col -> child -> values
+        self.props: dict[str, dict[tuple, list]] = defaultdict(dict)  # x|row, y|row -> (p, via, of) -> values
+        self.deep: dict[str, dict[str, dict[str, list]]] = defaultdict(lambda: defaultdict(dict))  # a|row|col -> item -> child -> values
+        self.weights: dict[str, dict[str, float]] = defaultdict(dict)  # w|row -> child -> weight
+
+    def feed(self, bindings: list[dict]) -> None:
+        vals, kids, props, deep, weights = self.vals, self.kids, self.props, self.deep, self.weights
+        for b in bindings:
+            k = b["k"]["value"]
+            v = term(b.get("v"))
+            if k[0] == "a":
+                x, c = b.get("x"), b.get("c")
+                if x and c and x["type"] == c["type"] == "uri":
+                    lst = deep[k][x["value"]].setdefault(c["value"], [])
+                    if v is not None:
+                        _add(lst, v)
+                continue
+            if k[0] in "xy":
+                if v is None or b.get("c", {}).get("type") != "uri":
+                    continue
+                if k[0] == "x":
+                    key, where = k, (b["c"]["value"], None, None)
+                else:
+                    row_key, via = k[2:].split("|", 1)
+                    key, where = "x|" + row_key, (b["c"]["value"], via, b.get("x", {}).get("value"))
+                _add(props[key].setdefault(where, []), v)
+                continue
+            if k[0] == "w":
+                c = b.get("c")
+                x = _num(v.get("value")) if c and c["type"] == "uri" and v else None
+                if x is not None:  # one weight per child, however many ways the path reaches it
+                    weights[k].setdefault(c["value"], x)
+                continue
+            if k[0] in "oc":
+                c = b.get("c")
+                if not c or c["type"] != "uri":
+                    continue
+                lst = kids[k].setdefault(c["value"], [])
                 if v is not None:
                     _add(lst, v)
-            continue
-        if k[0] in "xy":
-            if v is None or b.get("c", {}).get("type") != "uri":
-                continue
-            if k[0] == "x":
-                key, where = k, (b["c"]["value"], None, None)
             else:
-                row_key, via = k[2:].split("|", 1)
-                key, where = "x|" + row_key, (b["c"]["value"], via, b.get("x", {}).get("value"))
-            _add(props[key].setdefault(where, []), v)
-            continue
-        if k[0] == "w":
-            c = b.get("c")
-            x = _num(v.get("value")) if c and c["type"] == "uri" and v else None
-            if x is not None:  # one weight per child, however many ways the path reaches it
-                weights[k].setdefault(c["value"], x)
-            continue
-        if k[0] in "oc":
-            c = b.get("c")
-            if not c or c["type"] != "uri":
-                continue
-            lst = kids[k].setdefault(c["value"], [])
-            if v is not None:
-                _add(lst, v)
-        else:
-            _add(vals.setdefault(k, []), v)
-    rows: dict[str, dict] = {}
-    for row in ds.rows:
-        e: dict = {}
-        if row.viewer in WHOLE_VIEWERS:
-            found = props.get(f"x|{row.key}", {})
-            if found:
-                e["parameters"] = [{"p": p, **({"via": via, "of": of} if via else {}), "values": vs}
-                                   for (p, via, of), vs in sorted(found.items(), key=lambda kv: tuple(x or "" for x in kv[0]))]
-        elif row.over:
-            if f"o|{row.key}" in kids:
-                e["aggregate"] = aggregate(row.aggregate or "distinct-count", kids[f"o|{row.key}"],
-                                           weights.get(f"w|{row.key}", {}) if row.weight else None)
-        elif row.columns:
-            linked = [v["iri"] for v in vals.get(f"i|{row.key}", []) if "iri" in v]
-            if linked:
-                items = {i: {"iri": i, "cells": {}} for i in linked}
-                for col in row.columns:
-                    if col.over:
-                        for x, per_child in deep.get(f"a|{row.key}|{col.key}", {}).items():
-                            if x in items:
-                                items[x].setdefault("aggregates", {})[col.key] = aggregate(col.aggregate or "distinct-count", per_child)
-                        continue
-                    for c, vs in kids.get(f"c|{row.key}|{col.key}", {}).items():
-                        if c in items:
-                            items[c]["cells"][col.key] = vs
-                e["items"] = sorted(items.values(), key=lambda i: i["iri"])
-            if row.limit and f"n|{row.key}" in vals:
-                e["total"] = int(vals[f"n|{row.key}"][0]["value"])
-        elif row.path and f"v|{row.key}" in vals:
-            e["values"] = vals[f"v|{row.key}"]
-        for name in row.params:
-            if f"p|{row.key}|{name}" in vals:
-                e.setdefault("params", {})[name] = vals[f"p|{row.key}|{name}"]
-        if e:
-            rows[row.key] = e
-    doc: dict = {"class": ds.class_iri, "rows": rows}
-    for name, _ in STATUS:
-        if f"s|{name}" in vals:
-            doc.setdefault("dataStatus", {})[name] = sorted(v["iri"] for v in vals[f"s|{name}"] if "iri" in v)
-    return doc
+                _add(vals.setdefault(k, []), v)
+    def doc(self) -> dict:
+        ds, vals, kids, props, deep, weights = self.ds, self.vals, self.kids, self.props, self.deep, self.weights
+        rows: dict[str, dict] = {}
+        for row in ds.rows:
+            e: dict = {}
+            if row.viewer in WHOLE_VIEWERS:
+                found = props.get(f"x|{row.key}", {})
+                if found:
+                    e["parameters"] = [{"p": p, **({"via": via, "of": of} if via else {}), "values": vs}
+                                       for (p, via, of), vs in sorted(found.items(), key=lambda kv: tuple(x or "" for x in kv[0]))]
+            elif row.over:
+                if f"o|{row.key}" in kids:
+                    e["aggregate"] = aggregate(row.aggregate or "distinct-count", kids[f"o|{row.key}"],
+                                               weights.get(f"w|{row.key}", {}) if row.weight else None)
+            elif row.columns:
+                linked = [v["iri"] for v in vals.get(f"i|{row.key}", []) if "iri" in v]
+                if linked:
+                    items = {i: {"iri": i, "cells": {}} for i in linked}
+                    for col in row.columns:
+                        if col.over:
+                            for x, per_child in deep.get(f"a|{row.key}|{col.key}", {}).items():
+                                if x in items:
+                                    items[x].setdefault("aggregates", {})[col.key] = aggregate(col.aggregate or "distinct-count", per_child)
+                            continue
+                        for c, vs in kids.get(f"c|{row.key}|{col.key}", {}).items():
+                            if c in items:
+                                items[c]["cells"][col.key] = vs
+                    e["items"] = sorted(items.values(), key=lambda i: i["iri"])
+                if row.limit and f"n|{row.key}" in vals:
+                    e["total"] = int(vals[f"n|{row.key}"][0]["value"])
+            elif row.path and f"v|{row.key}" in vals:
+                e["values"] = vals[f"v|{row.key}"]
+            for name in row.params:
+                if f"p|{row.key}|{name}" in vals:
+                    e.setdefault("params", {})[name] = vals[f"p|{row.key}|{name}"]
+            if e:
+                rows[row.key] = e
+        doc: dict = {"class": ds.class_iri, "rows": rows}
+        for name, _ in STATUS:
+            if f"s|{name}" in vals:
+                doc.setdefault("dataStatus", {})[name] = sorted(v["iri"] for v in vals[f"s|{name}"] if "iri" in v)
+        return doc
 
 
 def labels(sparql: Sparql, iris: set[str], pool: ThreadPoolExecutor, chunk: int = 200) -> dict[str, str]:
@@ -336,24 +353,33 @@ def page(sparql: Sparql, iri: str, dset: DescribeSet, batch: int = 12, workers: 
         graph = next((g for g in order if shapes_for(by_graph[g])), order[0] if order else None)
         timing["head"] = (time.perf_counter() - t0) * 1000
         shapes = shapes_for(by_graph.get(graph, [])) if graph else []
+        # Each query folds its result into its document as soon as it arrives and lets it go
+        # (#25): an IM's page runs several aggregate queries of 100k+ rows at once.
+        docs = {ds.iri: Assembler(ds) for ds in shapes}
+        lock = threading.Lock()
+
+        def fold(ds: DocShape, q: str) -> None:
+            bindings = sparql(q)
+            with lock:
+                docs[ds.iri].feed(bindings)
+
         jobs = []
         for ds in shapes:
             wide = [r for r in ds.rows if r.scope_all]
             if wide:  # rows over every graph: queries of their own, without GRAPH
                 for p in branches(iri, ds, wide, status=False):
-                    jobs.append((ds, pool.submit(sparql, query(None, [p]))))
+                    jobs.append(pool.submit(fold, ds, query(None, [p])))
             parts = branches(iri, ds, [r for r in ds.rows if not r.scope_all])
             # The whole-resource branches (x|, y|) return many rows: a query of their own each.
             alone = [p for p in parts if p.kind in ("x", "y")]
             parts = [p for p in parts if p not in alone]
             for p in alone:
-                jobs.append((ds, pool.submit(sparql, query(graph, [p]))))
+                jobs.append(pool.submit(fold, ds, query(graph, [p])))
             for n in range(0, len(parts), batch):
-                jobs.append((ds, pool.submit(sparql, query(graph, parts[n:n + batch]))))
-        found: dict[str, list[dict]] = defaultdict(list)
-        for ds, f in jobs:
-            found[ds.iri].extend(f.result())
-        pages = [(ds, _indexed(ds, assemble(ds, found[ds.iri]), onto)) for ds in shapes]
+                jobs.append(pool.submit(fold, ds, query(graph, parts[n:n + batch])))
+        for f in jobs:
+            f.result()
+        pages = [(ds, _indexed(ds, docs[ds.iri].doc(), onto)) for ds in shapes]
         timing["rows"] = (time.perf_counter() - t0) * 1000 - timing["head"]
         iris: set[str] = {iri, *classes} | ({graph} if graph else set())
         for ds, doc in pages:
