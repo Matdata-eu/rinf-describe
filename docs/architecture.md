@@ -12,7 +12,7 @@ flowchart LR
     GDB[(GraphDB rinf-plus<br/>SPARQL)]
   end
   subgraph RINF Atlas
-    AAPI[Atlas API<br/>/api/search, /api/meta]
+    AAPI[Atlas API<br/>/tt/{env}/tiles/features, /api/meta]
   end
   subgraph RINF Describe
     S[/shapes/*.ttl/]
@@ -68,8 +68,10 @@ flowchart LR
 
 The start page's examples (one resource per class with a shape of its own) and the
 sitemaps (every resource of a class with a page, subclasses included) are SPARQL queries
-as well, kept for a day. The search box sends names to Atlas's `/api/search`, limited
-to the classes with a page; a pasted IRI opens directly.
+as well, kept for a day. The search box sends names to Atlas 2.x's search (TripleTrail's
+`/tt/{env}/tiles/features`, which lists matches class by class), limited to the classes
+with a page, smaller classes first; the API ranks the hits (exact name, then names that
+start with the query, then a word that does). A pasted IRI opens directly.
 
 ## Key design choices
 
@@ -100,7 +102,7 @@ to the classes with a page; a pasted IRI opens directly.
 | `shapes/` | Describe shapes |
 | `api/app/main.py` | HTTP API |
 | `api/app/live.py` | ERA's SPARQL endpoint (triples, labels) and dataset explorer |
-| `api/app/atlas.py` | RINF Atlas's search API |
+| `api/app/atlas.py` | RINF Atlas 2.x's search (`/tt/{env}/tiles/features`, class keys from `/api/meta`) |
 | `api/app/shapes.py`, `livepage.py` | The shapes compiled and merged, and class pages evaluated from them |
 | `api/app/ontology.py` | The ERA ontology and SHACL shapes: property help, units, RINF index, class hierarchy, each class's properties |
 | `api/app/datamodel.py` | The Data model tab: a class in ERA's model, and the classes and properties a page's rows pass through |

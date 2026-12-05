@@ -10,6 +10,7 @@ holding threads for the full timeout while it is down).
 """
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -20,7 +21,7 @@ import httpx
 from .cache import TTLCache
 from .rdf import RDFS_LABEL, SKOS_PREF, XSD
 
-_cache = TTLCache(2000)
+_cache = TTLCache(2000, 16 * 1024 * 1024)  # triples and labels; bounded by bytes too (#25)
 CACHE_SECONDS = 600
 
 MAX_QUERIES = int(os.environ.get("DESCRIBE_MAX_QUERIES", "16"))
@@ -79,6 +80,25 @@ _client = httpx.Client(headers={"Accept": "application/sparql-results+json",
                        limits=httpx.Limits(max_connections=32, max_keepalive_connections=16))
 
 
+def parse_results(content: bytes) -> list[dict]:
+    """The bindings of a SPARQL JSON result. Equal terms ({"type": "uri", "value": ...}) share one
+    dict and one string: an aggregate row over an IM's tracks returns 140k bindings that repeat a
+    few thousand terms, and holding a fresh dict per term took about 4x the memory (#25). The
+    shared dicts are read-only to every caller."""
+    seen: dict[tuple, dict] = {}
+
+    def hook(pairs: list[tuple[str, object]]) -> dict:
+        if all(type(v) is str for _, v in pairs):
+            key = tuple(pairs)
+            d = seen.get(key)
+            if d is None:
+                d = seen[key] = {k: v for k, v in key}
+            return d
+        return dict(pairs)
+
+    return json.loads(content, object_pairs_hook=hook)["results"]["bindings"]
+
+
 def sparql(endpoint: str, query: str, timeout: float = 30.0) -> list[dict]:
     _check_breaker(endpoint)
     if not _slots.acquire(timeout=QUEUE_SECONDS):
@@ -96,7 +116,7 @@ def sparql(endpoint: str, query: str, timeout: float = 30.0) -> list[dict]:
     finally:
         _slots.release()
     _record(endpoint, True)
-    return r.json()["results"]["bindings"]
+    return parse_results(r.content)
 
 
 def _row(s: str, p: str, o: dict) -> dict:

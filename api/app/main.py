@@ -68,7 +68,8 @@ GRAPH_MAX = 200
 
 dset: shapes.DescribeSet = shapes.DescribeSet([], {})
 shape_error: str | None = None  # why the shapes did not load, for /api/health
-_cache = TTLCache(int(os.environ.get("DESCRIBE_CACHE_ENTRIES", "2000")))
+_cache = TTLCache(int(os.environ.get("DESCRIBE_CACHE_ENTRIES", "2000")),
+                  int(float(os.environ.get("DESCRIBE_CACHE_MB", "64")) * 1024 * 1024) or None)
 ontologies = ontology.Cache()
 
 
@@ -85,7 +86,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="RINF Describe API", version="1.3.0", lifespan=lifespan,
+app = FastAPI(title="RINF Describe API", version="1.3.1", lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 

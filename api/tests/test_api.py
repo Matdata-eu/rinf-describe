@@ -161,15 +161,37 @@ def test_atlas_search_maps_classes(monkeypatch):
 
     def handle(req: httpx.Request) -> httpx.Response:
         if req.url.path == "/api/meta":
-            return httpx.Response(200, json={"classes": [{"class": "sol", "class_iri": ERA + "SectionOfLine"},
-                                                         {"class": "op", "class_iri": ERA + "OperationalPoint"}]})
-        seen.update(json.loads(req.content))
-        return httpx.Response(200, json={"total": 1, "items": [{"iri": SOL, "class": "sol", "label": "Michelau"}]})
+            return httpx.Response(200, json={"classes": [
+                {"class": "section-of-line", "class_iri": ERA + "SectionOfLine", "count": 70000},
+                {"class": "running-track", "class_iri": ERA + "RunningTrack", "count": 400000},
+                {"class": "operational-point", "class_iri": ERA + "OperationalPoint", "count": 60000}]})
+        assert req.url.path == "/tt/prod/tiles/features"
+        seen["collection"] = req.url.params.get_list("collection")
+        seen["q"], seen["limit"] = req.url.params["q"], req.url.params["limit"]
+        return httpx.Response(200, json={"total": 3, "bbox": None, "features": [
+            {"iri": ERA + "track/1", "collection": "running-track", "label": "Track 2 Michelau"},
+            {"iri": SOL, "collection": "section-of-line", "label": "Michelau <-> Goebelsmuhle"},
+            {"iri": ERA + "x", "collection": "unknown", "class": ERA + "Other", "label": "Michelau"}]})
     monkeypatch.setattr(atlas, "_client", httpx.Client(transport=httpx.MockTransport(handle)))
     atlas._meta.clear()
-    got = atlas.search("https://atlas.test", "prod", "Mich", [ERA + "SectionOfLine", ERA + "RunningTrack"], 5)
-    assert got == [{"iri": SOL, "label": "Michelau", "class": ERA + "SectionOfLine"}]
-    assert seen == {"env": "prod", "q": "Mich", "classes": ["sol"], "limit": 5}
+    got = atlas.search("https://atlas.test", "prod", "Mich",
+                       [ERA + "SectionOfLine", ERA + "RunningTrack", ERA + "Tunnel"], 2)
+    # starts-with before a word match; at most `limit`
+    assert got == [{"iri": SOL, "label": "Michelau <-> Goebelsmuhle", "class": ERA + "SectionOfLine"},
+                   {"iri": ERA + "x", "label": "Michelau", "class": ERA + "Other"}]
+    # smaller classes first; classes Atlas does not map are left out
+    assert seen == {"collection": ["section-of-line", "running-track"], "q": "Mich", "limit": "6"}
+
+
+def test_atlas_search_no_known_class(monkeypatch):
+    from app import atlas
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        assert req.url.path == "/api/meta"
+        return httpx.Response(200, json={"classes": [{"class": "tunnel", "class_iri": ERA + "Tunnel", "count": 9}]})
+    monkeypatch.setattr(atlas, "_client", httpx.Client(transport=httpx.MockTransport(handle)))
+    atlas._meta.clear()
+    assert atlas.search("https://atlas.test", "prod", "Mich", [ERA + "SectionOfLine"], 5) == []
 
 
 def test_sitemaps(client, monkeypatch, tmp_path):

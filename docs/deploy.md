@@ -6,7 +6,7 @@ Atlas's public API for the search box.
 
 ```
 ERA SPARQL + dataset explorer ──> describe-api ──> describe-web :8090
-RINF Atlas /api/search ─────────┘
+RINF Atlas 2.x search ──────────┘
 ```
 
 ## Start it
@@ -26,7 +26,7 @@ version tag `vX.Y.Z`. `DESCRIBE_VERSION` in `.env` picks the tag. To release, ad
 release to `web/src/whats-new.json`, set the version in `web/package.json`, and push a tag:
 
 ```sh
-git tag v1.3.0 && git push origin v1.3.0
+git tag v1.3.1 && git push origin v1.3.1
 ```
 
 ## Settings
@@ -40,9 +40,11 @@ git tag v1.3.0 && git push origin v1.3.0
 | `DESCRIBE_LIVE_WORKERS` | `8` | SPARQL queries in flight per page |
 | `DESCRIBE_MAX_QUERIES` | `16` | SPARQL queries in flight for the whole API; more wait up to 20 s, then get 503 |
 | `DESCRIBE_CACHE_ENTRIES` | `2000` | Answers kept in the API's memory |
+| `DESCRIBE_CACHE_MB` | `64` | Size of those answers, estimated from their JSON; an answer over a sixteenth of it is not kept. `0`: no byte limit |
+| `DESCRIBE_API_MEMORY` | `1g` | The API container's memory limit, also its swap limit (compose) |
 | `DESCRIBE_RATE_LIMIT` | `10` | Requests per second per client to `/api/` and the sitemaps (bursts of four times that); `off`: no limit. Web container |
 | `DESCRIBE_TRUSTED_PROXIES` | empty | Reverse proxies in front of the web container (addresses or CIDR ranges, comma separated), whose `X-Forwarded-For` names the client. Web container |
-| `DESCRIBE_ATLAS_URL` | `https://rinf-atlas.matdata.eu` | RINF Atlas for the search box and the "Open in RINF Atlas" button; empty: IRIs only, no button |
+| `DESCRIBE_ATLAS_URL` | `https://rinf-atlas.matdata.eu` | RINF Atlas (2.0 or later) for the search box and the "Open in RINF Atlas" button; empty: IRIs only, no button |
 | `DESCRIBE_PUBLIC_URL` | empty | Public address: canonical links, sitemaps, search engines ([seo.md](seo.md)) |
 | `DESCRIBE_SITEMAP_DIR` | a temporary folder | Where the API writes the sitemaps it builds once a day (about 200 MB for PROD) |
 
@@ -74,6 +76,8 @@ So the instance holds itself back:
 - When the cache is full, expired answers go first and then the least recently used ones,
   so a crawler does not push out what is kept for a day. Two requests for the same page share
   one build.
+- The cache is limited by size as well as by count, so a few large answers cannot fill the
+  container.
 - Browsers and proxies may keep the API's answers for five minutes (`Cache-Control`).
 - nginx limits each client to `DESCRIBE_RATE_LIMIT` requests per second on `/api/` and the
   sitemaps, and answers `429` beyond that. Behind a reverse proxy, set
@@ -117,3 +121,20 @@ Chromium; `npx playwright install chromium` once). The tests serve the Luxembour
 `tests/fixtures/` as a SPARQL endpoint with pyoxigraph, so they need no network.
 `python scripts/sample_api.py` runs the API on that sample, for working on the web app
 offline.
+
+## Memory
+
+The API idles at about 100 MiB. Most pages add a few MiB while they are built. Only an
+infrastructure manager's page is large: `organisationRole/0087_IM` (SNCF Réseau) peaks at
+about 600 MiB while it is built, because its aggregate rows read about 140k values each. The
+page is then kept for a day. One sitemap file peaks at about 150 MiB, and the background
+build makes them one at a time.
+
+- Keep `memswap_limit` equal to `mem_limit`, as `docker-compose.yml` does. With swap allowed
+  above the limit, the container thrashed swap for five minutes in October 2026 instead of
+  failing and restarting (#25).
+- Alert when the working set stays above about 80% of the limit, for example
+  `container_memory_working_set_bytes / container_spec_memory_limit_bytes > 0.8` for 5 minutes
+  with cAdvisor.
+- A build keeps running after its client gives up. Its answer is still cached for the next
+  request, and two requests for the same page share one build.

@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.3.1",
+    "date": "2026-12-02",
+    "fixed": [
+      "Searching by name works again with RINF Atlas 2.0, which no longer has the search the box used to ask."
+    ]
+  },
+  {
     "version": "1.3.0",
     "date": "2026-10-31",
     "improved": [
