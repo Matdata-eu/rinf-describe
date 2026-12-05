@@ -21,7 +21,7 @@ import httpx
 from .cache import TTLCache
 from .rdf import RDFS_LABEL, SKOS_PREF, XSD
 
-_cache = TTLCache(2000)
+_cache = TTLCache(2000, 16 * 1024 * 1024)  # triples and labels; bounded by bytes too (#25)
 CACHE_SECONDS = 600
 
 MAX_QUERIES = int(os.environ.get("DESCRIBE_MAX_QUERIES", "16"))

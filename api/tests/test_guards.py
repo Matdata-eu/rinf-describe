@@ -20,6 +20,22 @@ def test_cache_keeps_and_expires():
     assert c.get(("b",), 60, lambda: "second") == "second"  # kept for 0 s
 
 
+def test_cache_is_bounded_by_bytes_and_skips_huge_values():
+    """#25: a count limit alone let 40 sitemap-sized entries fill the container."""
+    c = TTLCache(100, max_bytes=1600)
+    for n in range(10):
+        c.get(("page", n), 600, lambda: "x" * 98)  # 100 bytes as JSON
+    assert len(c) == 10 and c.bytes == 1000
+    assert c.get(("huge",), 600, lambda: "y" * 500) == "y" * 500  # over 1600 // 16: not kept
+    assert ("huge",) not in c and len(c) == 10
+    for n in range(10, 17):
+        c.get(("page", n), 600, lambda: "x" * 98)
+    assert c.bytes <= 1600 and ("page", 0) not in c and ("page", 16) in c
+    c.get(("page", 16), lambda v: -1, lambda: "z")  # a hit: still the old value
+    c.clear()
+    assert c.bytes == 0 and len(c) == 0
+
+
 def test_full_cache_drops_expired_then_least_recently_used():
     c = TTLCache(3)
     c.get(("day",), 86400, lambda: 1)
