@@ -78,7 +78,7 @@ compose up -d --no-deps --force-recreate describe-web
 ln -sfn "$REL" "$DESCRIBE_HOME/current"
 
 say "waiting for the api"
-port=$(grep '^DESCRIBE_PORT=' "$DESCRIBE_HOME/.env" | cut -d= -f2-); port="${port:-8090}"
+port=$(grep '^DESCRIBE_PORT=' "$DESCRIBE_HOME/.env" | cut -d= -f2- || true); port="${port:-8090}"
 for _ in $(seq 30); do
   if curl -fsS "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then
     say "up: http://127.0.0.1:$port answers"

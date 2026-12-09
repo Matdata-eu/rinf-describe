@@ -6,10 +6,15 @@
 # is proxied through Cloudflare (the host Caddyfile's global block trusts Cloudflare's ranges and
 # reads Cf-Connecting-Ip), and the `access_log` snippet defined there writes this site's JSON log
 # to /var/log/caddy/access-describe.log, which the monitoring agent ships to MatData's Loki for 31
-# days (privacy.matdata.html says so). The `security_headers` snippet is defined there as well.
+# days (privacy.matdata.html says so). The host Caddyfile has no shared snippet for security
+# headers (2026-12-09): the web container sends CSP, nosniff, Referrer-Policy and
+# Permissions-Policy itself (web/security-headers.conf), so only HSTS is added here.
 {$DESCRIBE_HOST} {
 	import access_log describe
-	import security_headers
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8090 {
 		# The visitor's address, as Caddy found it from Cf-Connecting-Ip, alone: the web

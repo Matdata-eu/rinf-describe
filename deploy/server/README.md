@@ -54,8 +54,9 @@ Run **Deploy** by hand (Actions > Deploy > Run workflow) with the older version.
 - Reverse proxy: the web app listens on `127.0.0.1:8090` only (Docker's published ports bypass
   ufw). Add [`Caddyfile.describe`](Caddyfile.describe) to the host's Caddy with the real host
   name and point DNS at the server, proxied through Cloudflare (orange cloud). It needs the host
-  Caddyfile's Cloudflare `trusted_proxies` and its `access_log` and `security_headers` snippets
-  (ViaFerra's `deploy/host/Caddyfile`). It sends the visitor's address alone in
+  Caddyfile's Cloudflare `trusted_proxies` and its `access_log` snippet (ViaFerra's
+  `deploy/host/Caddyfile`); it sets HSTS itself, and the web container sends the other security
+  headers. It sends the visitor's address alone in
   `X-Forwarded-For`, so the web container's rate limit counts each visitor, not Cloudflare's edge.
 - Privacy page: put the instance's statement in `/opt/rinf-describe/site/privacy.html`; every
   deploy copies it into the release's `site/` ([docs/privacy.md](../../docs/privacy.md)).
