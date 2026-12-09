@@ -1,0 +1,22 @@
+# Describe on the TripleTrail that RINF Atlas fills from ERA: the TripleTrail demo's
+# (Matdata-eu/tripletrail-demo, deploy/shared-host), which serves Atlas's datasets rinf-prod and
+# rinf-uat and puts its server on the Docker network `tripletrail-shared`. deploy.sh adds this
+# file after docker-compose.yml when .env sets DESCRIBE_TRIPLETRAIL_NETWORK
+# (deploy/server/README.md).
+#
+# Only the API joins that network, where the server answers as `tripletrail`; .env points
+# DESCRIBE_SPARQL_PROD and DESCRIBE_SPARQL_UAT at its datasets
+# (http://tripletrail:7878/rinf-prod/query). Describe only reads, so it needs no token.
+services:
+  describe-api:
+    networks: [default, tripletrail]
+    # Here as well as in docker-compose.yml: the compose file of a release tagged before this
+    # file existed does not pass them on.
+    environment:
+      DESCRIBE_SPARQL_PROD: ${DESCRIBE_SPARQL_PROD:-}
+      DESCRIBE_SPARQL_UAT: ${DESCRIBE_SPARQL_UAT:-}
+
+networks:
+  tripletrail:
+    external: true
+    name: ${DESCRIBE_TRIPLETRAIL_NETWORK:-tripletrail-shared}

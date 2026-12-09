@@ -1,0 +1,6 @@
+# Always added by deploy.sh on the production server, after docker-compose.yml: the web app
+# listens on 127.0.0.1 only, behind the host's Caddy (Docker's published ports go past ufw).
+services:
+  describe-web:
+    ports: !override
+      - "127.0.0.1:${DESCRIBE_PORT:-8090}:80"

@@ -1,0 +1,188 @@
+name: Deploy
+
+# Deploys every release tag (vX.Y.Z, not pre-releases like v1.4.0-rc1) to the production server
+# with docker compose; by hand (Run workflow) it deploys any published version again, e.g. an
+# older one to go back, or only checks the connection (action = check). deploy/server/README.md
+# has the server's layout and the first setup.
+#
+# It waits until "Publish images" has pushed the version's two images (api and web), copies the
+# tagged source (compose file, .env.example, site, deploy/) to the server and runs
+# deploy/server/deploy.sh there, which pulls and starts the release. Describe keeps no state of
+# its own, so nothing is backed up.
+#
+# Needs, under Settings > Environments > production:
+#   secret   DEPLOY_SSH_KEY        private key (OpenSSH format) that may log in as DEPLOY_USER
+#   variable DEPLOY_HOST           the server's address (default 95.216.102.116)
+#   variable DEPLOY_USER           default root; another user needs passwordless sudo
+#   variable DESCRIBE_PUBLIC_URL   written into .env on the first deploy only, e.g. https://rinf-describe.matdata.eu
+# The host keys are pinned in deploy/server/host-keys.sha256: the job stops if the server shows
+# another key.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy, or check: verify the host keys and SSH login and print the server's layout (Docker, containers, ports, disk, Caddy), changing nothing"
+        type: choice
+        options: [deploy, check]
+        default: deploy
+      version:
+        description: "Version to deploy, e.g. 1.4.0 (its images must be published); not needed for check"
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.DESCRIBE_PUBLIC_URL }}
+    env:
+      HOST: ${{ vars.DEPLOY_HOST || '95.216.102.116' }}
+      USER_: ${{ vars.DEPLOY_USER || 'root' }}
+    steps:
+      - name: Version
+        id: v
+        if: inputs.action != 'check'
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          v="${INPUT:-${GITHUB_REF_NAME#v}}"; v="${v#v}"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a version: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      # The deploy tooling (deploy/) comes from the commit this workflow runs at, so a fix to it
+      # also deploys older releases; the app's files come from the release tag below.
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        if: inputs.action != 'check'
+        with:
+          ref: v${{ steps.v.outputs.version }}
+          path: release
+      - uses: docker/login-action@v4
+        if: inputs.action != 'check'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Wait for the images
+        if: inputs.action != 'check'
+        env:
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for i in $(seq 120); do
+            missing=""
+            for svc in api web; do
+              docker manifest inspect "$image-$svc:$V" >/dev/null 2>&1 || missing="$missing $svc"
+            done
+            [ -z "$missing" ] && { echo "all images of $V are published"; exit 0; }
+            echo "waiting for:$missing ($i/120)"; sleep 30
+          done
+          echo "::error::images of $V not published after an hour:$missing"; exit 1
+      - name: SSH key and pinned host keys
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::secret DEPLOY_SSH_KEY is not set (environment production)"; exit 1; }
+          install -d -m 700 ~/.ssh
+          # Without Windows line ends (a key pasted from a Windows editor has them, and ssh then
+          # says "error in libcrypto"), with the final newline ssh needs.
+          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          if ! err=$(ssh-keygen -y -P '' -f ~/.ssh/deploy 2>&1 >/dev/null); then
+            # Shape only, never the key: first line, number of lines, encrypted or not.
+            echo "secret: $(wc -l < ~/.ssh/deploy) lines, first line: $(head -1 ~/.ssh/deploy | grep -E '^-----BEGIN [A-Z ]+-----$' || echo '(not a BEGIN line)')"
+            grep -q ENCRYPTED ~/.ssh/deploy && echo "secret: the key is encrypted (has a passphrase)"
+            echo "ssh-keygen: $err"
+            echo "::error::DEPLOY_SSH_KEY is not a usable private key: paste the whole private key file (OpenSSH or PEM, BEGIN to END line), without a passphrase; not a PuTTY .ppk or a .pub"
+            exit 1
+          fi
+          ssh-keyscan -T 15 "$HOST" 2>/dev/null | grep -v '^#' > scanned
+          [ -s scanned ] || { echo "::error::no host keys from $HOST"; exit 1; }
+          : > ~/.ssh/known_hosts
+          while read -r line; do
+            type=$(echo "$line" | awk '{print $2}')
+            fp=$(echo "$line" | ssh-keygen -lf - | awk '{print $2}')
+            want=$(awk -v t="$type" '$1 == t {print $2}' deploy/server/host-keys.sha256)
+            if [ -z "$want" ]; then echo "skipping unpinned $type key"; continue; fi
+            [ "$fp" = "$want" ] || { echo "::error::$type host key is $fp, pinned $want"; exit 1; }
+            echo "$line" >> ~/.ssh/known_hosts
+          done < scanned
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::no scanned key matches deploy/server/host-keys.sha256"; exit 1; }
+          echo "verified: $(awk '{print $2}' ~/.ssh/known_hosts | xargs)"
+          cat > ~/.ssh/config <<CONF
+          Host server
+            HostName $HOST
+            User $USER_
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+          CONF
+      - name: Check the server (changes nothing)
+        if: inputs.action == 'check'
+        run: |
+          ssh server 'bash -s' <<'SH'
+          set +e
+          section() { echo; echo "== $*"; }
+          section "host";   whoami; hostname; . /etc/os-release; echo "$PRETTY_NAME, kernel $(uname -r)"; uptime
+          section "cpu and memory"; nproc; free -h
+          section "disk";   df -h -x tmpfs -x overlay -x devtmpfs
+          section "docker"; docker version --format 'server {{.Server.Version}}' 2>&1; docker compose version 2>&1
+          section "compose projects"; docker compose ls -a 2>&1
+          section "containers"; docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}' 2>&1
+          section "volumes"; docker system df -v 2>/dev/null | sed -n '/VOLUME NAME/,/^$/p'
+          # The repository is public and so is this log: print layout facts only, nothing about
+          # the server's security settings or secrets.
+          section "ports Describe and a reverse proxy use (free or which process holds them)"
+          # The process names need root (sudo -n works for the admin user); without them a taken
+          # port still shows as taken.
+          for p in 80 443 8090; do
+            if ss -tlnH "sport = :$p" 2>/dev/null | grep -q .; then
+              who=$(sudo -n ss -tlnpH "sport = :$p" 2>/dev/null | grep -o 'users:(("[^"]*"' | head -1 | cut -d'"' -f2)
+              echo "$p taken${who:+ by $who}"
+            else
+              echo "$p free"
+            fi
+          done
+          section "firewall"; sudo -n ufw status 2>/dev/null | head -1
+          section "caddy"; echo "host service: $(systemctl is-active caddy 2>&1)"
+          [ -f /etc/caddy/Caddyfile ] && grep -E '^[^[:space:]#{(][^{]*\{\s*$' /etc/caddy/Caddyfile | sed 's/\s*{\s*$//'
+          section "shared TripleTrail"; docker network inspect tripletrail-shared --format '{{.Name}}: {{len .Containers}} containers' 2>&1
+          section "/opt"; ls -la /opt; ls -la /opt/rinf-describe 2>/dev/null || echo "no /opt/rinf-describe yet"
+          SH
+      - name: Copy the release
+        if: inputs.action != 'check'
+        env:
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          # The tag's compose file, settings template and site, with this workflow's deploy/ on
+          # top (a tag from before deploy/server existed has none). The shapes are in the api image.
+          set -o pipefail
+          mkdir stage
+          git -C release archive HEAD docker-compose.yml .env.example site | tar -x -C stage
+          rm -rf stage/deploy && cp -r deploy stage/deploy
+          # Owned by root on the server, as git archive made it before, not by the runner's user id.
+          tar --owner=0 --group=0 -czf release.tgz -C stage .
+          sudo_=""; [ "$USER_" = root ] || sudo_="sudo -n"
+          ssh server "set -e; d=/opt/rinf-describe/releases/$V; $sudo_ rm -rf \$d.new; $sudo_ mkdir -p \$d.new; $sudo_ tar -xzf - -C \$d.new; $sudo_ rm -rf \$d; $sudo_ mv \$d.new \$d" < release.tgz
+      - name: Deploy
+        if: inputs.action != 'check'
+        env:
+          V: ${{ steps.v.outputs.version }}
+          PUBLIC_URL: ${{ vars.DESCRIBE_PUBLIC_URL }}
+        run: |
+          sudo_=""; [ "$USER_" = root ] || sudo_="sudo -n"
+          ssh server "$sudo_ env DESCRIBE_PUBLIC_URL='$PUBLIC_URL' bash /opt/rinf-describe/releases/$V/deploy/server/deploy.sh $V"
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy
