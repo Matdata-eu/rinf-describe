@@ -165,6 +165,8 @@ def test_atlas_search_maps_classes(monkeypatch):
                 {"class": "section-of-line", "class_iri": ERA + "SectionOfLine", "count": 70000},
                 {"class": "running-track", "class_iri": ERA + "RunningTrack", "count": 400000},
                 {"class": "operational-point", "class_iri": ERA + "OperationalPoint", "count": 60000}]})
+        if req.url.path == "/api/envs":
+            return httpx.Response(404, json={"detail": "Not Found"})
         assert req.url.path == "/tt/prod/tiles/features"
         seen["collection"] = req.url.params.get_list("collection")
         seen["q"], seen["limit"] = req.url.params["q"], req.url.params["limit"]
@@ -174,6 +176,7 @@ def test_atlas_search_maps_classes(monkeypatch):
             {"iri": ERA + "x", "collection": "unknown", "class": ERA + "Other", "label": "Michelau"}]})
     monkeypatch.setattr(atlas, "_client", httpx.Client(transport=httpx.MockTransport(handle)))
     atlas._meta.clear()
+    atlas._tt.clear()
     got = atlas.search("https://atlas.test", "prod", "Mich",
                        [ERA + "SectionOfLine", ERA + "RunningTrack", ERA + "Tunnel"], 2)
     # starts-with before a word match; at most `limit`
@@ -181,6 +184,45 @@ def test_atlas_search_maps_classes(monkeypatch):
                    {"iri": ERA + "x", "label": "Michelau", "class": ERA + "Other"}]
     # smaller classes first; classes Atlas does not map are left out
     assert seen == {"collection": ["section-of-line", "running-track"], "q": "Mich", "limit": "6"}
+
+
+def test_atlas_search_uses_tripletrail_path_from_envs(monkeypatch):
+    # An Atlas on a shared TripleTrail names its datasets e.g. rinf-prod (/api/envs "tripletrail").
+    from app import atlas
+    paths = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        paths.append(req.url.path)
+        if req.url.path == "/api/meta":
+            return httpx.Response(200, json={"classes": [
+                {"class": "section-of-line", "class_iri": ERA + "SectionOfLine", "count": 70000}]})
+        if req.url.path == "/api/envs":
+            return httpx.Response(200, json=[{"key": "uat", "tripletrail": "/tt/rinf-uat"},
+                                             {"key": "prod", "tripletrail": "/tt/rinf-prod"}])
+        assert req.url.path == "/tt/rinf-prod/tiles/features"
+        return httpx.Response(200, json={"features": [
+            {"iri": SOL, "collection": "section-of-line", "label": "Michelau <-> Goebelsmuhle"}]})
+    monkeypatch.setattr(atlas, "_client", httpx.Client(transport=httpx.MockTransport(handle)))
+    atlas._meta.clear()
+    atlas._tt.clear()
+    for _ in range(2):
+        assert atlas.search("https://atlas.test", "prod", "Mich", [ERA + "SectionOfLine"], 5) == [
+            {"iri": SOL, "label": "Michelau <-> Goebelsmuhle", "class": ERA + "SectionOfLine"}]
+    assert paths.count("/api/envs") == 1  # kept for an hour
+
+
+def test_atlas_tripletrail_url_not_cached_on_error(monkeypatch):
+    from app import atlas
+    calls = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        calls.append(req.url.path)
+        return httpx.Response(502, text="bad gateway")
+    monkeypatch.setattr(atlas, "_client", httpx.Client(transport=httpx.MockTransport(handle)))
+    atlas._tt.clear()
+    assert atlas.tripletrail_url("https://atlas.test", "prod") == "https://atlas.test/tt/prod"
+    assert atlas.tripletrail_url("https://atlas.test", "prod") == "https://atlas.test/tt/prod"
+    assert calls == ["/api/envs", "/api/envs"]
 
 
 def test_atlas_search_no_known_class(monkeypatch):
