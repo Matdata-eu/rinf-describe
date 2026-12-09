@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-09",
+    "new": [
+      "Every kind of railway element has its own icon, beside the page title, in the class labels, in search suggestions and in the examples on the start page."
+    ],
+    "fixed": [
+      "Searching by name works again since RINF Atlas moved to its new server.",
+      "The largest pages, such as an infrastructure manager's, no longer risk making the site restart while they are built."
+    ]
+  },
+  {
     "version": "1.3.1",
     "date": "2026-12-02",
     "fixed": [
