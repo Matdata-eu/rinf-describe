@@ -16,6 +16,11 @@ services:
     restart: unless-stopped
     environment:
       DESCRIBE_ENVS: ${DESCRIBE_ENVS:-prod=PROD,uat=UAT}
+      # Another SPARQL endpoint or dataset explorer for an environment; empty: ERA's (docs/deploy.md).
+      DESCRIBE_SPARQL_PROD: ${DESCRIBE_SPARQL_PROD:-}
+      DESCRIBE_SPARQL_UAT: ${DESCRIBE_SPARQL_UAT:-}
+      DESCRIBE_DATASETS_PROD: ${DESCRIBE_DATASETS_PROD:-}
+      DESCRIBE_DATASETS_UAT: ${DESCRIBE_DATASETS_UAT:-}
       DESCRIBE_LIVE_BATCH: ${DESCRIBE_LIVE_BATCH:-12}
       DESCRIBE_LIVE_WORKERS: ${DESCRIBE_LIVE_WORKERS:-8}
       # Limits on what one instance asks of ERA's endpoint (docs/deploy.md).

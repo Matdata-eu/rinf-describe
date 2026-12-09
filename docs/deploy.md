@@ -21,20 +21,25 @@ Open `http://<host>:8090/describe?uri=<IRI>&env=prod`.
 
 The images are published to GitHub Container Registry by
 `.github/workflows/docker-publish.yml`: `ghcr.io/matdata-eu/rinf-describe-api` and
-`-web`, tagged `latest` and `sha-…` on every push to `main`, and `X.Y.Z` and `X.Y` for a
-version tag `vX.Y.Z`. `DESCRIBE_VERSION` in `.env` picks the tag. To release, add the
+`-web`, tagged `edge` and `sha-…` on every push to `main`, and `latest`, `X.Y.Z` and `X.Y`
+for a version tag `vX.Y.Z`. `DESCRIBE_VERSION` in `.env` picks the tag. To release, add the
 release to `web/src/whats-new.json`, set the version in `web/package.json`, and push a tag:
 
 ```sh
 git tag v1.3.1 && git push origin v1.3.1
 ```
 
+The tag also deploys the release to MatData's production server
+(`.github/workflows/deploy.yml`), where Describe reads RINF from the TripleTrail that RINF
+Atlas keeps instead of ERA's endpoint: [deploy/server/README.md](../deploy/server/README.md).
+
 ## Settings
 
 | Variable | Default | What |
 |---|---|---|
 | `DESCRIBE_ENVS` | `prod=PROD,uat=UAT` | Environments in menu order; the first is the default |
-| `DESCRIBE_SPARQL_<ENV>` | ERA's endpoints | Another SPARQL endpoint for an environment |
+| `DESCRIBE_SPARQL_<ENV>` | ERA's endpoints | Another SPARQL endpoint for an environment, such as a TripleTrail dataset that RINF Atlas fills (`http://tripletrail:7878/rinf-prod/query`) |
+| `DESCRIBE_TRIPLETRAIL_NETWORK` | empty | Production server only: the Docker network of that TripleTrail, which the API joins ([deploy/server/README.md](../deploy/server/README.md)) |
 | `DESCRIBE_DATASETS_<ENV>` | ERA's dataset explorers | Another dataset explorer API (publisher and publication date) |
 | `DESCRIBE_LIVE_BATCH` | `12` | Shape rows per SPARQL query |
 | `DESCRIBE_LIVE_WORKERS` | `8` | SPARQL queries in flight per page |
