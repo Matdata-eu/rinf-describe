@@ -58,6 +58,14 @@ rd:SeparationViewer a dash:MultiViewer ;
     rdfs:label "Separation" ;
     rdfs:comment "Each phase or system separation of a track as a sketch from the side: the fed contact line either side, the stretch without power with its length and km, and the signs for what a train does there (switch off the breaker, lower the pantograph). Columns of sh:node: type, km, length, breaker, pantograph, change." .
 
+rd:TrackGraphViewer a dash:SingleViewer ;
+    rdfs:label "Track graph" ;
+    rdfs:comment "A running track between the operational points at the ends of its section of line, with the running tracks of the other sections of line that meet there, each towards its far end; what is part of the track (tunnels, platform edges) below. Paths: rd:section, rd:start, rd:end, rd:id, rd:direction. rd:neighbours names the two table rows with the tracks at the start and at the end (columns section, from, to, id, direction); rd:on the row with the parts (column type)." .
+
+rd:StretchViewer a dash:MultiViewer ;
+    rdfs:label "Stretch among its neighbours" ;
+    rdfs:comment "The resource as a lit stretch on a km axis among the ones before and after it (rd:around, default 2), each with its value (rd:value: the key of a column, summed up with rd:over). sh:path reaches all of them, the resource included; columns of sh:node: from, to, start-km, start-offset, end-km, end-offset, length." .
+
 rd:ScaleViewer a dash:MultiViewer ;
     rdfs:label "Ordered scale" ;
     rdfs:comment "A value on an ordered scale: every step of rd:steps (space-separated labels) in a row, the value's lit. A value off the scale is written as it is." .

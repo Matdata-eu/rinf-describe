@@ -219,7 +219,15 @@ shape:section-of-line
     sh:property [ sh:path era:operationalRegimeType ; sh:name "Operational regime" ; sh:group shape:sol-restrictions ; sh:order 40 ] ;
     sh:property [ sh:path era:existenceOfIndustrialRisk ; sh:name "Industrial risk" ; sh:group shape:sol-restrictions ; sh:order 50 ] ;
 
-    # --- Neighbouring sections: the ones that go on from either end ---
+    # --- Neighbouring sections: this one among those before and after it on its line, then
+    # the ones that go on from either end ---
+    sh:property [
+        sh:path ( era:nationalLine shape:sections-of-line ) ; rd:class era:SectionOfLine ;
+        sh:name "On its line" ; rd:key "on-line" ;
+        sh:group shape:sol-neighbours ; sh:order 5 ;
+        dash:viewer rd:StretchViewer ; rd:value "speed" ; rd:around "2" ;
+        sh:node shape:sol-line-row ;
+    ] ;
     sh:property [
         sh:path [ sh:alternativePath ( ( era:opStart [ sh:inversePath era:opEnd ] ) ( era:opEnd [ sh:inversePath era:opStart ] ) ) ] ;
         rd:class era:SectionOfLine ;
@@ -231,6 +239,21 @@ shape:section-of-line
 
     # The tracks table lists the parts already.
     sh:property [ rd:key "parts" ; sh:deactivated true ] .
+
+# A section of line on its line, for rd:StretchViewer: its ends, km and top speed.
+shape:sol-line-row
+    a sh:NodeShape ;
+    sh:property [ sh:path era:opStart ; rd:key "from" ; sh:order 10 ] ;
+    sh:property [ sh:path era:opEnd ; rd:key "to" ; sh:order 20 ] ;
+    sh:property [ sh:path ( era:netReference era:startsAt era:hasLrsCoordinate era:kmPost era:kilometer ) ; rd:key "start-km" ; sh:order 30 ] ;
+    sh:property [ sh:path ( era:netReference era:startsAt era:hasLrsCoordinate era:offsetFromKilometricPost ) ; rd:key "start-offset" ; sh:order 31 ] ;
+    sh:property [ sh:path ( era:netReference era:endsAt era:hasLrsCoordinate era:kmPost era:kilometer ) ; rd:key "end-km" ; sh:order 32 ] ;
+    sh:property [ sh:path ( era:netReference era:endsAt era:hasLrsCoordinate era:offsetFromKilometricPost ) ; rd:key "end-offset" ; sh:order 33 ] ;
+    sh:property [ sh:path era:lengthOfSectionOfLine ; rd:key "length" ; rd:unit "km" ; sh:order 40 ] ;
+    sh:property [
+        sh:path era:maximumPermittedSpeed ; sh:name "Max speed" ; rd:key "speed" ; rd:unit "km/h" ; sh:order 50 ;
+        rd:over shape:parts ; rd:class era:RunningTrack ; rd:aggregate "range" ;
+    ] .
 
 shape:sol-neighbour-row
     a sh:NodeShape ;

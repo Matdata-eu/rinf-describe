@@ -20,6 +20,8 @@ import { RouteDiagramViewer } from './route.ts';
 import { ScaleBarViewer } from './scalebar.ts';
 import { ScaleViewer } from './scale.ts';
 import { SeparationViewer } from './separation.ts';
+import { TrackGraphViewer } from './trackgraph.ts';
+import { StretchViewer } from './stretch.ts';
 import { StepChartViewer } from './stepchart.ts';
 import { SymbolViewer } from './symbol.ts';
 import { TopologyViewer } from './topology.ts';
@@ -46,6 +48,8 @@ export const WIDGETS: Record<string, Widget> = {
   [RD + 'ScaleBarViewer']: ScaleBarViewer,
   [RD + 'ScaleViewer']: ScaleViewer,
   [RD + 'SeparationViewer']: SeparationViewer,
+  [RD + 'TrackGraphViewer']: TrackGraphViewer,
+  [RD + 'StretchViewer']: StretchViewer,
   [RD + 'ConnectionsViewer']: ConnectionsViewer,
   [RD + 'TrackLayoutViewer']: TrackLayoutViewer,
   [RD + 'PlatformViewer']: PlatformViewer,
