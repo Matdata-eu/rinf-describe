@@ -1,6 +1,7 @@
 // rd:AlongLineViewer: a section of line as a strip from its start to its end operational
 // point, with what lies along it at its km: tunnels and phase separations as bands, signals,
-// level crossings and kilometric posts as ticks. rd:table names the row with the section's
+// level crossings and kilometric posts as ticks. The page's own resource (a tunnel on the
+// strip of its section) is drawn larger and outlined. rd:table names the row with the section's
 // km (params startKm, startOffset, endKm, endOffset, start, end: the route diagram);
 // rd:markers lists the (hidden) table rows with the assets, each with the columns km and
 // offset (a point), start-km, start-offset, end-km, end-offset (a stretch), or km and
@@ -36,7 +37,7 @@ const KINDS = ['--lane-0', '--lane-2', '--lane-1', '--lane-3', '--lane-4', '--la
 
 export const AlongLineViewer: Widget = {
   wide: true,
-  render: ({ entry, row, page, env, labels }) => {
+  render: ({ iri, entry, row, page, env, labels }) => {
     const route = entry.params ?? {};
     const a = kmOf(route.startKm, route.startOffset), b = kmOf(route.endKm, route.endOffset);
     if (a === null || b === null || a === b) return null;
@@ -72,7 +73,8 @@ export const AlongLineViewer: Widget = {
           if (t !== null && t !== f) {
             const x0 = x(Math.min(f, t)), w = Math.max(3, Math.abs(x(t) - x(f)));
             if (x0 + w < L - 8 || x0 > W - R + 8) continue;
-            const r = s('rect', { x: x0, y: Y - 9, width: w, height: 18, rx: 3, class: 'al-band', style: `fill:${color}` });
+            const own = m.it.iri === iri;
+            const r = s('rect', { x: x0, y: Y - (own ? 13 : 9), width: w, height: own ? 26 : 18, rx: 3, class: `al-band${own ? ' own' : ''}`, style: `fill:${color}` });
             r.append(s('title', {}, tip));
             link.append(r);
           } else {

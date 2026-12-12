@@ -13,6 +13,7 @@ PREFIX rdfs:  <http://www.w3.org/2000/01/rdf-schema#>
 
 shape:tunnel-figures a sh:PropertyGroup ; rdfs:label "Tunnel" ; sh:order 10 .
 shape:tunnel-safety a sh:PropertyGroup ; rdfs:label "Safety" ; sh:order 20 .
+shape:tunnel-along a sh:PropertyGroup ; rdfs:label "On its section of line" ; sh:order 15 .
 shape:tunnel-restrictions a sh:PropertyGroup ; rdfs:label "Restrictions" ; sh:order 30 .
 shape:tunnel-documents a sh:PropertyGroup ; rdfs:label "Documents and declarations" ; sh:order 40 .
 
@@ -44,6 +45,37 @@ shape:tunnel
 
     # --- Tunnel ---
     sh:property [ sh:path era:tunnelIdentification ; sh:name "Tunnel identification" ; sh:group shape:tunnel-figures ; sh:order 10 ] ;
+    # --- On its section of line: the tunnel lit on the strip of the section its track is part
+    # of, with the section's other tunnels and phase separations ---
+    sh:property [
+        sh:name "On its section of line" ; rd:key "along" ;
+        sh:group shape:tunnel-along ; sh:order 10 ;
+        dash:viewer rd:AlongLineViewer ;
+        rd:table "section-route" ;
+        rd:markers "along-tunnels along-separations" ;
+    ] ;
+    sh:property [
+        sh:name "Section of line" ; rd:key "section-route" ; rd:hidden "true" ;
+        sh:group shape:tunnel-along ; sh:order 20 ;
+        rd:start ( shape:part-of shape:part-of era:opStart ) ;
+        rd:end ( shape:part-of shape:part-of era:opEnd ) ;
+        rd:startKm ( shape:part-of shape:part-of era:netReference era:startsAt era:hasLrsCoordinate era:kmPost era:kilometer ) ;
+        rd:startOffset ( shape:part-of shape:part-of era:netReference era:startsAt era:hasLrsCoordinate era:offsetFromKilometricPost ) ;
+        rd:endKm ( shape:part-of shape:part-of era:netReference era:endsAt era:hasLrsCoordinate era:kmPost era:kilometer ) ;
+        rd:endOffset ( shape:part-of shape:part-of era:netReference era:endsAt era:hasLrsCoordinate era:offsetFromKilometricPost ) ;
+    ] ;
+    sh:property [
+        sh:path ( shape:part-of shape:part-of shape:parts [ sh:inversePath era:isPartOf ] ) ; rd:class era:Tunnel ;
+        sh:name "Tunnels" ; rd:key "along-tunnels" ; rd:hidden "true" ;
+        sh:group shape:tunnel-along ; sh:order 30 ;
+        sh:node shape:along-stretch ;
+    ] ;
+    sh:property [
+        sh:path ( shape:part-of shape:part-of shape:parts era:trackPhaseInfo ) ;
+        sh:name "Phase separations" ; rd:key "along-separations" ; rd:hidden "true" ;
+        sh:group shape:tunnel-along ; sh:order 40 ;
+        sh:node shape:along-separation ;
+    ] ;
     sh:property [ sh:path shape:part-of ; sh:name "Part of" ; rd:key "part-of" ; sh:group shape:tunnel-figures ; sh:order 20 ] ;
     sh:property [ sh:path era:lengthOfTunnel ; sh:name "Length" ; sh:group shape:tunnel-figures ; sh:order 30 ] ;
     sh:property [ sh:path era:crossSectionArea ; sh:name "Cross section area" ; sh:group shape:tunnel-figures ; sh:order 40 ] ;
