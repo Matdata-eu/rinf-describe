@@ -842,3 +842,4 @@ a:hover .st-band:not(.own) { stroke: var(--accent); }
 .st-stop { stroke: var(--text); stroke-width: 2; }
 .st-name { fill: var(--text); font: 600 12px var(--font); }
 .st-km { fill: var(--muted); font: 11px var(--mono); }
+.al-band.own { opacity: 1; stroke: var(--signal); stroke-width: 3; }
