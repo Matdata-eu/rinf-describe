@@ -35,7 +35,7 @@ A row whose widget finds nothing to draw is hidden, like any empty row.
 |---|---|---|
 | [`rd:MapViewer`](#map) | Geometry on OpenStreetMap + OpenRailwayMap | Every infrastructure page |
 | [`rd:RouteDiagramViewer`](#route-diagram) | A section of line from end to end | Section of line |
-| [`rd:AlongLineViewer`](#along-the-line) | Assets along a section at their km | Section of line |
+| [`rd:AlongLineViewer`](#along-the-line) | Assets along a section at their km | Section of line, tunnel |
 | [`rd:LrsLocationViewer`](#railway-location) | A value with its km position | Section of line, infrastructure element |
 | [`rd:AggregateViewer`](#summary-over-linked-resources) | A value summed up over linked resources | Section of line, operational point, ... |
 | [`rd:ConnectionsViewer`](#connections) | Sections of line around an operational point | Operational point |
@@ -45,6 +45,10 @@ A row whose widget finds nothing to draw is hidden, like any empty row.
 | [`rd:StepChartViewer`](#step-chart) | A gradient profile | Running track |
 | [`rd:SymbolViewer`](#symbol) | A symbol per value | Running track, platform edge, every infrastructure page |
 | [`rd:ScaleBarViewer`](#scale-bar) | A length or range against reference marks | Siding, platform edge, contact line system |
+| [`rd:ScaleViewer`](#ordered-scale) | A value among its ordered steps | Running track, ETCS |
+| [`rd:SeparationViewer`](#phase-and-system-separations) | Phase and system separations as sketches | Running track |
+| [`rd:TrackGraphViewer`](#connected-tracks) | The tracks that meet a running track at either end | Running track |
+| [`rd:StretchViewer`](#a-section-among-its-neighbours) | A section of line among its neighbours on the line | Section of line |
 | [`rd:ValidityViewer`](#validity) | Validity period on a time axis | Every infrastructure page |
 | [`rd:ChangesViewer`](#changes-over-time) | Parameters that change at a date | Primary location |
 | [`rd:FacilitiesViewer`](#facilities) | Yes/no parameters as tiles | Siding, tunnel, primary location |
@@ -120,7 +124,10 @@ sh:property [
 
 `rd:AlongLineViewer` draws a section of line as a strip between its operational points, with
 assets at their km: stretches (tunnels, phase separations) as bands, points (kilometric posts)
-as ticks. Hover shows the name and km; a click opens the asset.
+as ticks. Hover shows the name and km; a click opens the asset. Pointing at the strip (or the
+arrow keys) reads it at a km: the assets there are listed beside it. Drag over a stretch, or
+Ctrl + scroll, to zoom in; "Show all" zooms out. On the page of an asset that is itself on the
+strip (a tunnel), that asset is outlined.
 
 - `rd:table` names the route diagram row, which gives the strip its km at both ends.
 - `rd:markers` names the rows with the assets, one legend entry each. Those rows are
@@ -353,6 +360,13 @@ sh:property [
 | `"platform-height"` | Platform height |
 | `"direction"` | Normal running direction, signal orientation |
 | `"energy-supply"` | Energy supply system (AC/DC) |
+| `"contact-line"` | Contact line system type (overhead line, third rail, none) |
+| `"contact-strip"` | Permitted contact strip material |
+| `"traffic"` | Type of traffic (passenger, freight) |
+| `"ten-level"` | TEN-T classification or network level |
+
+Below the label a short line says what the picture means where it helps (the gauge in mm,
+the direction in words, the TSI height of a platform).
 
 ```turtle
 sh:property [
@@ -392,6 +406,87 @@ sh:property [
 *Siding ILR731 (`http://data.europa.eu/949/siding/d517c232a4`), from
 [siding.ttl](../shapes/siding.ttl). The contact wire height of a contact line system is the
 range form ([contact-line-system.ttl](../shapes/contact-line-system.ttl)).*
+
+## Ordered scale
+
+`rd:ScaleViewer` shows a value among the steps of its ordered scale, the value's step
+filled: line categories A to E5, ETCS levels 0 to 3. `rd:steps` lists the steps, matched
+against the value's label or notation.
+
+```turtle
+sh:property [
+    sh:path ( era:trackLoadCapability era:loadCapabilityLineCategory ) ;
+    sh:name "Line category (load)" ; rd:key "load-category" ;
+    sh:group shape:rt-characteristics ; sh:order 81 ;
+    dash:viewer rd:ScaleViewer ; rd:steps "A B1 B2 C2 C3 C4 D2 D3 D4 E4 E5" ;
+] ;
+```
+
+![Line category D4 among A to E5](widgets/scale.png)
+
+*Running track V012-V330 (`http://data.europa.eu/949/track/608e12239c`), from
+[running-track.ttl](../shapes/running-track.ttl).*
+
+## Phase and system separations
+
+`rd:SeparationViewer` sketches each phase or system separation of a running track: the
+neutral section between the two supplies, its length, its km, and the signs a driver sees
+(open the circuit breaker, lower the pantograph). The row's `sh:node` gives the columns
+`type`, `km`, `length`, `breaker`, `pantograph` and `change` (`shape:separation` in
+[common.ttl](../shapes/common.ttl)).
+
+```turtle
+sh:property [
+    sh:path [ sh:alternativePath ( era:trackPhaseInfo era:trackSystemSeparationInfo ) ] ;
+    sh:name "Separations" ; rd:key "separations" ;
+    sh:group shape:rt-rcc-energy ; sh:order 85 ;
+    dash:viewer rd:SeparationViewer ; sh:node shape:separation ;
+] ;
+```
+
+![A system separation with its signs](widgets/separation.png)
+
+*Running track `http://data.europa.eu/949/track/c2f88739c2`.*
+
+## Connected tracks
+
+`rd:TrackGraphViewer` draws a running track between the operational points at the ends of
+its section of line, with the tracks of the sections that meet it there fanned out on either
+side, each towards the far end of its section. A track or an operational point opens its
+page; past six per side the rest is counted. Below, the parts of the track (tunnels,
+platforms...) as chips.
+
+- Named paths: `rd:section`, `rd:start`, `rd:end`, `rd:id`, `rd:direction` of the track.
+- `rd:neighbours "graph-start graph-end"`: the rows (`rd:scope "all"`) with the tracks at
+  each end; `rd:on "graph-on"`: the row with the parts.
+
+![The tracks around V012-V330](widgets/track-graph.png)
+
+*Running track V012-V330, from [running-track.ttl](../shapes/running-track.ttl), where
+`shape:track-graph-track` and `shape:track-graph-part` give the columns.*
+
+## A section among its neighbours
+
+`rd:StretchViewer` draws a section of line with the sections either side of it on its
+national line, a few each way (`rd:around "2"`), as a strip at their km; `rd:value` names
+the column drawn as a band (the highest speed). The section of the page is outlined; a
+click opens another.
+
+```turtle
+sh:property [
+    sh:path ( era:nationalLine shape:sections-of-line ) ; rd:class era:SectionOfLine ;
+    sh:name "On its line" ; rd:key "on-line" ;
+    sh:group shape:sol-neighbours ; sh:order 5 ;
+    dash:viewer rd:StretchViewer ; rd:value "speed" ; rd:around "2" ;
+    sh:node shape:sol-line-row ;
+] ;
+```
+
+![Luxembourg – Cents-Hamm among its neighbours](widgets/stretch.png)
+
+*Section of line Luxembourg – Cents-Hamm
+(`http://data.europa.eu/949/sectionOfLine/4eac6a5783`), from
+[section-of-line.ttl](../shapes/section-of-line.ttl).*
 
 ## Validity
 
@@ -489,7 +584,9 @@ from [tunnel.ttl](../shapes/tunnel.ttl).*
 `rd:LineProfileViewer` draws a national line along its km: one lane per column of its
 sections. Numbers are drawn as steps with the section's highest value, categories as coloured
 bands with their most common value, gradient profiles as the steepest gradient along the km;
-operational points are ticks along the top. No `sh:path`.
+operational points are ticks along the top; sections without a value are hatched. Pointing
+at the profile reads every lane at that km; drag over a stretch or Ctrl + scroll to zoom in.
+No `sh:path`.
 
 - `rd:table`: the row with the sections of the line, whose `sh:node` has `start-km`,
   `start-offset`, `end-km`, `end-offset`, `length`, `from`, `to` and the lane columns.
@@ -518,7 +615,8 @@ columns.*
 
 `rd:LineStopsViewer` lists the operational points of a line in km order with their type,
 taken from the ends of the sections in `rd:table` (as for the line profile, plus columns
-`from-type` and `to-type`).
+`from-type` and `to-type`), above the table as an axis with a dot per point coloured by type
+and breaks where the km restarts.
 
 ```turtle
 sh:property [
@@ -705,6 +803,19 @@ page adds them itself:
   parameters the resource marks `era:notApplicable` or `era:notYetAvailable`.
 - `rd:GraphViewer`: the **Graph** tab of every resource, its neighbourhood as an interactive
   graph; a node opens its page.
+
+Every page with a class shape also gets, without any shape:
+
+- **What it is part of** above the title: `era:isPartOf` (or a section's `era:nationalLine`)
+  followed up a few steps, each step opening its page, and below the title the first sentence
+  of ERA's definition of the class.
+- **A side menu** beside the tabs (above them on a narrow screen): **Find a fact** searches
+  every row of every class tab by its name, card and value and jumps to it; **On this tab**
+  lists the cards; and two lenses. **Where it comes from** shows under each row its property
+  path, its widget, and what ERA's SHACL shapes say of the property (datatype or class, how
+  many values). **Check against ERA** marks rows that read one property of the resource and
+  break ERA's SHACL shapes: a required value missing, more values than allowed, another
+  datatype. Rows reading over other resources are not checked.
 
 ![Data status card of Luxembourg](widgets/data-status.png)
 
