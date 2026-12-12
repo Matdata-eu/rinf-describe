@@ -67,6 +67,18 @@ shape:separation
     sh:property [ sh:path [ sh:alternativePath ( era:phaseInfoPantographLowered era:systemSeparationInfoPantographLowered era:systemSeparationPantographLowered ) ] ; sh:name "Lower pantograph" ; rd:key "pantograph" ; sh:order 50 ] ;
     sh:property [ sh:path [ sh:alternativePath ( era:phaseInfoChangeSupplySystem era:systemSeparationInfoChangeSupplySystem era:systemSeparationChangeSupplySystem ) ] ; sh:name "Change of supply system" ; rd:key "change" ; sh:order 60 ] .
 
+# A track next to another in rd:TrackGraphViewer: its section of line and that section's ends.
+shape:track-graph-track
+    a sh:NodeShape ;
+    sh:property [ sh:path shape:part-of ; rd:key "section" ; sh:order 10 ] ;
+    sh:property [ sh:path ( shape:part-of era:opStart ) ; rd:key "from" ; sh:order 20 ] ;
+    sh:property [ sh:path ( shape:part-of era:opEnd ) ; rd:key "to" ; sh:order 30 ] ;
+    sh:property [ sh:path era:trackId ; rd:key "id" ; sh:order 40 ] ;
+    sh:property [ sh:path era:trackDirection ; rd:key "direction" ; sh:order 50 ] .
+shape:track-graph-part
+    a sh:NodeShape ;
+    sh:property [ sh:path rdf:type ; rd:key "type" ; sh:order 10 ] .
+
 # The tracks that use a shared system (contact line, ETCS, train detection): where they are.
 shape:used-by-row
     a sh:NodeShape ;

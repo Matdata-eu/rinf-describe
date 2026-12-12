@@ -812,3 +812,33 @@ body.uml-full-open { overflow: hidden; }
 .stops-dot { fill: var(--surface); stroke-width: 3; }
 .stops-name { fill: var(--accent); font: 11px var(--font); }
 .pr-swatch.ring { background: var(--surface); border: 3px solid; }
+
+/* connected tracks (rd:TrackGraphViewer) */
+.track-graph { margin: 0; display: grid; gap: 6px; }
+.tg-svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.tg-own { stroke: var(--accent-strong); stroke-width: 6; stroke-linecap: round; }
+.tg-arrow { fill: none; stroke: var(--surface); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tg-edge { fill: none; stroke: var(--line-strong); stroke-width: 2; }
+.tg-node rect { fill: var(--surface-2); stroke: var(--border); }
+.tg-node.own rect { fill: var(--accent-strong); stroke: none; }
+.tg-node.own .tg-name { fill: var(--on-accent); }
+a:hover .tg-node rect { stroke: var(--accent); }
+.tg-name { fill: var(--text); font: 600 13px var(--font); }
+.tg-far, .tg-section { fill: var(--muted); font: 12px var(--font); }
+.tg-section { fill: var(--accent); }
+.tg-op { fill: var(--surface); stroke: var(--text); stroke-width: 3; }
+.tg-op-name { fill: var(--text); font: 600 12px var(--font); }
+.tg-on { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin: 0; }
+
+/* a stretch among its neighbours (rd:StretchViewer) */
+.stretch { margin: 0; }
+.stretch-svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.st-axis { stroke: var(--border); stroke-width: 2; }
+.st-band { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1; }
+.st-band.own { fill: var(--accent-strong); stroke: var(--accent-strong); }
+a:hover .st-band:not(.own) { stroke: var(--accent); }
+.st-value { fill: var(--text); font: 600 12px var(--font); pointer-events: none; }
+.st-value.own { fill: var(--on-accent); }
+.st-stop { stroke: var(--text); stroke-width: 2; }
+.st-name { fill: var(--text); font: 600 12px var(--font); }
+.st-km { fill: var(--muted); font: 11px var(--mono); }

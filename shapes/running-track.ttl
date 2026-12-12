@@ -15,6 +15,7 @@ PREFIX rdfs:  <http://www.w3.org/2000/01/rdf-schema#>
 # Overview tab
 shape:rt-location a sh:PropertyGroup ; rdfs:label "Location" ; sh:order 10 .
 shape:rt-characteristics a sh:PropertyGroup ; rdfs:label "Track characteristics" ; sh:order 20 .
+shape:rt-graph a sh:PropertyGroup ; rdfs:label "Connected tracks" ; sh:order 15 .
 shape:rt-platforms a sh:PropertyGroup ; rdfs:label "Platforms" ; sh:order 25 .
 shape:rt-gradient a sh:PropertyGroup ; rdfs:label "Gradient profile" ; sh:order 30 .
 shape:rt-energy a sh:PropertyGroup ; rdfs:label "Energy" ; sh:order 40 .
@@ -56,6 +57,40 @@ shape:running-track
         sh:path era:trackDirection ; sh:name "Normal running direction" ;
         sh:group shape:rt-location ; sh:order 30 ;
         dash:viewer rd:SymbolViewer ; rd:symbol "direction" ;
+    ] ;
+
+    # --- Connected tracks: the tracks of the sections of line that meet this one's at either end ---
+    sh:property [
+        sh:name "Connected tracks" ; rd:key "graph" ;
+        sh:group shape:rt-graph ; sh:order 10 ;
+        dash:viewer rd:TrackGraphViewer ;
+        rd:section shape:part-of ;
+        rd:start ( shape:part-of era:opStart ) ;
+        rd:end ( shape:part-of era:opEnd ) ;
+        rd:id era:trackId ;
+        rd:direction era:trackDirection ;
+        rd:neighbours "graph-start graph-end" ;
+        rd:on "graph-on" ;
+    ] ;
+    sh:property [
+        sh:path ( shape:part-of era:opStart [ sh:alternativePath ( [ sh:inversePath era:opStart ] [ sh:inversePath era:opEnd ] ) ] shape:parts ) ;
+        rd:class era:RunningTrack ; rd:scope "all" ;
+        sh:name "Tracks at the start" ; rd:key "graph-start" ; rd:hidden "true" ;
+        sh:group shape:rt-graph ; sh:order 20 ;
+        sh:node shape:track-graph-track ;
+    ] ;
+    sh:property [
+        sh:path ( shape:part-of era:opEnd [ sh:alternativePath ( [ sh:inversePath era:opStart ] [ sh:inversePath era:opEnd ] ) ] shape:parts ) ;
+        rd:class era:RunningTrack ; rd:scope "all" ;
+        sh:name "Tracks at the end" ; rd:key "graph-end" ; rd:hidden "true" ;
+        sh:group shape:rt-graph ; sh:order 30 ;
+        sh:node shape:track-graph-track ;
+    ] ;
+    sh:property [
+        sh:path [ sh:inversePath era:isPartOf ] ;
+        sh:name "On the track" ; rd:key "graph-on" ; rd:hidden "true" ;
+        sh:group shape:rt-graph ; sh:order 40 ;
+        sh:node shape:track-graph-part ;
     ] ;
 
     # --- Track characteristics ---
