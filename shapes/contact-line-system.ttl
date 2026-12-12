@@ -26,6 +26,7 @@ shape:contact-line-system
         sh:path era:contactLineSystemType ; sh:name "Type" ; rd:key "type" ;
         sh:group shape:cls-supply ; sh:order 10 ;
         dash:propertyRole dash:KeyInfoRole ; rd:badge "{value}" ;
+        dash:viewer rd:SymbolViewer ; rd:symbol "contact-line" ;
     ] ;
     sh:property [
         sh:path era:energySupplySystem ; sh:name "Energy supply system" ; rd:key "energy" ;

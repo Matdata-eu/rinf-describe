@@ -12,6 +12,19 @@ export function parseMarks(text: string | undefined): Mark[] {
     .map((m) => ({ value: Number(m[1]), label: m[2] || m[1] })).filter((m) => Number.isFinite(m.value));
 }
 
+/** The marks that keep their label: a label needs about its own width of the bar, so a mark
+ * closer than that to the last labelled one shows only its line (its name in the tooltip). */
+export function labelledMarks(marks: Mark[], s0: number, s1: number, room = 0.07): Set<Mark> {
+  const out = new Set<Mark>();
+  let last = -Infinity;
+  for (const m of [...marks].sort((a, b) => a.value - b.value)) {
+    const at = (m.value - s0) / (s1 - s0);
+    const need = Math.max(room, (m.label.length * 0.012));
+    if (at - last >= need) { out.add(m); last = at; }
+  }
+  return out;
+}
+
 const num = (v: string | undefined) => (v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 
 export const ScaleBarViewer: Widget = {
@@ -27,6 +40,7 @@ export const ScaleBarViewer: Widget = {
     const top = Math.max(value ?? 0, hi ?? lo ?? 0, ...marks.map((m) => m.value));
     const [s0, s1] = fixed.length === 2 ? fixed : [isRange ? Math.min(lo ?? hi!, ...marks.map((m) => m.value)) * 0.9 : 0, top * 1.08 || 1];
     const pct = (v: number) => `${Math.max(0, Math.min(100, ((v - s0) / (s1 - s0)) * 100)).toFixed(2)}%`;
+    const shown = labelledMarks(marks, s0, s1);
     const text = isRange
       ? withUnit(lo !== null && hi !== null ? `${formatNumber(lo)}–${formatNumber(hi)}` : formatNumber((lo ?? hi)!), unit)
       : withUnit(formatNumber(value!), unit);
@@ -38,6 +52,6 @@ export const ScaleBarViewer: Widget = {
       h('div', { class: 'scale-track', role: 'img', 'aria-label': `${text}${marks.length ? `, against ${marks.map((m) => withUnit(formatNumber(m.value), unit) + ' ' + m.label).join(', ')}` : ''}` },
         bar,
         marks.map((m) => h('span', { class: `scale-mark${(value ?? hi ?? 0) >= m.value ? ' reached' : ''}`, style: `left:${pct(m.value)}`, title: `${withUnit(formatNumber(m.value), unit)} ${m.label}` },
-          h('span', { class: `scale-mark-label small${(m.value - s0) / (s1 - s0) > 0.75 ? ' end' : ''}` }, m.label)))));
+          shown.has(m) ? h('span', { class: `scale-mark-label small${(m.value - s0) / (s1 - s0) > 0.75 ? ' end' : ''}` }, m.label) : null))));
   },
 };

@@ -90,7 +90,19 @@ export interface DescribeResponse {
   chapters?: Record<string, string>;
   /** Milliseconds spent building the page, per round of queries. */
   timing?: Record<string, number>;
+  /** What the resource is part of, nearest first (era:isPartOf, a section's line). */
+  trail?: TrailStep[];
+  /** ERA's definition of the page's class: its first sentence. */
+  definition?: { class: string; label?: string | null; text: string } | null;
+  /** ERA's SHACL rule of each property on the page, from the resource's classes. */
+  rules?: Record<string, Rule>;
 }
+
+export interface TrailStep { iri: string; label: string | null; class: string | null }
+
+/** What ERA's SHACL shapes say about a property: its datatype or class, how many values, and
+ * the class whose shape says it. */
+export interface Rule { min?: number; max?: number; datatype?: string; class?: string; on: string }
 
 export interface Triple { s: string; p: string; o: string; o_iri: boolean; datatype: string | null; lang: string | null }
 

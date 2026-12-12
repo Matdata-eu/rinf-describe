@@ -20,11 +20,13 @@ shape:tent-corridor
         sh:path era:tentNetworkLevel ; sh:name "Network level" ; rd:key "level" ;
         sh:group shape:tent-group ; sh:order 10 ;
         dash:propertyRole dash:KeyInfoRole ; rd:badge "{value}" ;
+        dash:viewer rd:SymbolViewer ; rd:symbol "ten-level" ;
     ] ;
     sh:property [
         sh:path era:typeOfTraffic ; sh:name "Type of traffic" ; rd:key "traffic" ;
         sh:group shape:tent-group ; sh:order 20 ;
         dash:propertyRole dash:KeyInfoRole ; rd:badge "{value}" ;
+        dash:viewer rd:SymbolViewer ; rd:symbol "traffic" ;
     ] ;
     sh:property [ sh:path era:corridor ; sh:name "Corridor" ; sh:group shape:tent-group ; sh:order 30 ] ;
     sh:property [
