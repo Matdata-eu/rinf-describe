@@ -45,7 +45,7 @@ function sketch(sep: Separation, unit: string): Node {
   svg.append(s('path', { d: `M${a - 6} ${Y - 4}H${b + 6}`, class: 'sep-wire dead' }));
   for (const x of [a, b]) svg.append(s('path', { d: `M${x} ${Y - 10}v20`, class: 'sep-insulator' }));
   svg.append(s('path', { d: `M8 112H${W - 8}`, class: 'sep-rail' }));
-  svg.append(s('path', { d: `M${a} 92V100M${b} 92V100M${a} 96H${b}`, class: 'sep-dim' }));
+  svg.append(s('path', { d: `M${a} 92V100M${b} 92V100M${a} 96H${b}`, class: 'sep-measure' }));
   svg.append(s('text', { x: (a + b) / 2, y: 90, class: 'sep-text', 'text-anchor': 'middle' }, sep.length !== null ? `${formatNumber(sep.length)} ${unit} without power` : 'without power'));
   svg.append(s('text', { x: 8, y: Y + 18, class: 'sep-text small-text' }, sep.system ? 'system A' : 'fed'));
   svg.append(s('text', { x: W - 8, y: Y + 18, class: 'sep-text small-text', 'text-anchor': 'end' }, sep.system ? 'system B' : 'fed'));
