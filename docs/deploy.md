@@ -26,7 +26,7 @@ for a version tag `vX.Y.Z`. `DESCRIBE_VERSION` in `.env` picks the tag. To relea
 release to `web/src/whats-new.json`, set the version in `web/package.json`, and push a tag:
 
 ```sh
-git tag v1.3.1 && git push origin v1.3.1
+git tag v1.4.0 && git push origin v1.4.0
 ```
 
 The tag also deploys the release to MatData's production server
