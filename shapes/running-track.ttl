@@ -82,6 +82,7 @@ shape:running-track
     sh:property [
         sh:path era:tenClassification ; sh:name "TEN classification" ;
         sh:group shape:rt-characteristics ; sh:order 50 ;
+        dash:viewer rd:SymbolViewer ; rd:symbol "ten-level" ;
     ] ;
     sh:property [
         sh:path era:partOfTENT ; sh:name "TEN-T corridor" ;
@@ -94,6 +95,11 @@ shape:running-track
     sh:property [
         sh:path era:trackLoadCapability ; sh:name "Load capability" ;
         sh:group shape:rt-characteristics ; sh:order 80 ;
+    ] ;
+    sh:property [
+        sh:path ( era:trackLoadCapability era:loadCapabilityLineCategory ) ; sh:name "Line category (load)" ; rd:key "load-category" ;
+        sh:group shape:rt-characteristics ; sh:order 81 ;
+        dash:viewer rd:ScaleViewer ; rd:steps "A B1 B2 C2 C3 C4 D2 D3 D4 E4 E5" ;
     ] ;
 
     # --- Gradient profile ---
@@ -261,6 +267,7 @@ shape:running-track
     sh:property [
         sh:path era:contactStripMaterial ; sh:name "Contact strip material" ;
         sh:group shape:rt-rcc-energy ; sh:order 50 ;
+        dash:viewer rd:SymbolViewer ; rd:symbol "contact-strip" ;
     ] ;
     sh:property [
         sh:path era:contactStripMaterialMetallicContent ; sh:name "Metallic content of contact strip" ; rd:unit "%" ;
@@ -273,6 +280,13 @@ shape:running-track
     sh:property [
         sh:path era:hasSystemSeparation ; sh:name "System separation" ;
         sh:group shape:rt-rcc-energy ; sh:order 80 ;
+    ] ;
+    sh:property [
+        sh:path [ sh:alternativePath ( era:trackPhaseInfo era:trackSystemSeparationInfo ) ] ;
+        sh:name "Separations" ; rd:key "separations" ;
+        sh:group shape:rt-rcc-energy ; sh:order 85 ;
+        dash:viewer rd:SeparationViewer ;
+        sh:node shape:separation ;
     ] ;
     sh:property [
         sh:path era:automaticDroppingDeviceRequired ; sh:name "Automatic dropping device required" ;

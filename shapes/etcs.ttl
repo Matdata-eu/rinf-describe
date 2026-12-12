@@ -25,6 +25,7 @@ shape:etcs
         sh:path era:etcsLevelType ; sh:name "ETCS level" ; rd:key "level" ;
         sh:group shape:etcs-system ; sh:order 10 ;
         dash:propertyRole dash:KeyInfoRole ; rd:badge "{value}" ;
+        dash:viewer rd:ScaleViewer ; rd:steps "0 1 2 3" ;
     ] ;
     sh:property [
         sh:path era:etcsBaseline ; sh:name "ETCS baseline" ; rd:key "baseline" ;

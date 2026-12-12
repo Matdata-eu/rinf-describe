@@ -36,7 +36,7 @@ rd:StepChartViewer a dash:SingleViewer ;
 
 rd:SymbolViewer a dash:MultiViewer ;
     rdfs:label "Symbol" ;
-    rdfs:comment "An illustrative, non-dimensioned symbol next to each value's label. rd:symbol: loading-gauge, track-gauge or country." .
+    rdfs:comment "An illustrative, non-dimensioned symbol next to each value's label. rd:symbol: loading-gauge, track-gauge, country, platform-height, direction, energy-supply, contact-line, contact-strip, traffic or ten-level. A line under the value says what the symbol means." .
 
 rd:ValidityViewer a dash:SingleViewer ;
     rdfs:label "Validity" ;
@@ -53,6 +53,14 @@ rd:DocumentViewer a dash:MultiViewer ;
 rd:FacilitiesViewer a dash:MultiViewer ;
     rdfs:label "Facilities" ;
     rdfs:comment "Boolean parameters as tiles: yes, no, not applicable, not yet available. rd:facility: one per property." .
+
+rd:SeparationViewer a dash:MultiViewer ;
+    rdfs:label "Separation" ;
+    rdfs:comment "Each phase or system separation of a track as a sketch from the side: the fed contact line either side, the stretch without power with its length and km, and the signs for what a train does there (switch off the breaker, lower the pantograph). Columns of sh:node: type, km, length, breaker, pantograph, change." .
+
+rd:ScaleViewer a dash:MultiViewer ;
+    rdfs:label "Ordered scale" ;
+    rdfs:comment "A value on an ordered scale: every step of rd:steps (space-separated labels) in a row, the value's lit. A value off the scale is written as it is." .
 
 rd:ScaleBarViewer a dash:SingleViewer ;
     rdfs:label "Scale bar" ;
@@ -129,6 +137,9 @@ rd:facility a owl:ObjectProperty ;
 rd:marks a owl:DatatypeProperty ;
     rdfs:label "marks" ;
     rdfs:comment "Reference marks of rd:ScaleBarViewer: value label pairs separated by semicolons." .
+rd:steps a owl:DatatypeProperty ;
+    rdfs:label "steps" ;
+    rdfs:comment "Steps of rd:ScaleViewer in order, separated by spaces, matched against the labels of the values." .
 rd:class a owl:ObjectProperty ;
     rdfs:label "class" ;
     rdfs:comment "Only the linked resources of this class." .

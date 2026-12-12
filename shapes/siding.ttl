@@ -54,7 +54,7 @@ shape:siding
     sh:property [ sh:path era:gradient ; sh:name "Gradient for stabling" ; sh:group shape:siding-characteristics ; sh:order 30 ] ;
     sh:property [ sh:path era:minimumHorizontalRadius ; sh:name "Minimum horizontal radius" ; sh:group shape:siding-characteristics ; sh:order 40 ] ;
     sh:property [ sh:path era:minimumVerticalRadius ; sh:name "Minimum vertical radius" ; sh:group shape:siding-characteristics ; sh:order 50 ] ;
-    sh:property [ sh:path era:tenClassification ; sh:name "TEN classification" ; sh:group shape:siding-characteristics ; sh:order 60 ] ;
+    sh:property [ sh:path era:tenClassification ; sh:name "TEN classification" ; sh:group shape:siding-characteristics ; sh:order 60 ; dash:viewer rd:SymbolViewer ; rd:symbol "ten-level" ] ;
 
     # --- Servicing ---
     sh:property [

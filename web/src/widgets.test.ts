@@ -235,3 +235,38 @@ test('RDF text is split into highlighted tokens', () => {
   const js = tokens('{"@id": "http://x/a"}', 'jsonld').filter(([k]) => k).map(([k, t]) => `${k}:${t}`);
   assert.deepEqual(js, ['key:"@id"', 'string:"http://x/a"']);
 });
+
+test('scale bar marks too close to the last labelled one keep only their line', async () => {
+  const { labelledMarks } = await import('./widgets/scalebar.ts');
+  const marks = parseMarks('400 Passenger train; 420 Long passenger train; 740 Freight train');
+  const shown = labelledMarks(marks, 0, 800);
+  assert.deepEqual([...shown].map((m) => m.value), [400, 740]);
+});
+
+test('symbols say what they mean', async () => {
+  const { symbolHint, tenLevelOf, stripOf } = await import('./widgets/symbol.ts');
+  assert.equal(symbolHint('track-gauge', { value: '1435' }, {}), 'standard gauge');
+  assert.equal(symbolHint('track-gauge', { value: '1668' }, {}), 'Iberian broad gauge');
+  assert.equal(symbolHint('energy-supply', { value: 'AC 25kV-50Hz' }, {}), 'alternating current, 25 kV 50 Hz');
+  assert.equal(tenLevelOf({ iri: `${ERA}concepts/ten-classifications/40` }, {}), 0);
+  assert.equal(tenLevelOf({ iri: `${ERA}concepts/ten-t-network-levels/01` }, {}), 3);
+  assert.equal(stripOf({ iri: `${ERA}concepts/contact-strip-materials/70` }, {}), 'clad');
+});
+
+test('km breaks are where one section does not continue the last', async () => {
+  const { kmBreaks } = await import('./widgets/lineprofile.ts');
+  const it = { iri: 'x', cells: {} };
+  const b = kmBreaks([{ it, from: 52.5, to: 61.982, a: 52.5, b: 61.982 }, { it, from: 62.396, to: 70, a: 62.396, b: 70 }, { it, from: 70, to: 80, a: 70, b: 80 }]);
+  assert.equal(b.length, 1);
+  assert.equal(b[0].before, 61.982);
+  assert.equal(b[0].after, 62.396);
+});
+
+test('a separation reads its kind and what a train does there', async () => {
+  const { separationOf } = await import('./widgets/separation.ts');
+  const sep = separationOf({ iri: 'x', cells: {
+    type: [{ iri: `${ERA}SystemSeparationInfo` }], length: [{ value: '181' }],
+    breaker: [{ value: 'true', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' }], pantograph: [{ value: 'false', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' }],
+  } });
+  assert.deepEqual(sep, { system: true, km: null, length: 181, breaker: true, pantograph: false, change: null });
+});
