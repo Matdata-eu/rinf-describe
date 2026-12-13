@@ -53,6 +53,29 @@ jobs:
             echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set: no preview"
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
+      # Says which part of the Cloudflare setup is wrong before wrangler fails with a bare
+      # "No access to the specified resource". Prints error codes only, never the secrets.
+      - name: Check the Cloudflare token
+        if: steps.secrets.outputs.present == 'true'
+        run: |
+          cf() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+          verify=$(cf /user/tokens/verify)
+          echo "token: $(jq -c '{success, status: .result.status, errors: [.errors[]?.code]}' <<<"$verify")"
+          if [ "$(jq -r .success <<<"$verify")" != true ]; then
+            # An account-owned token is verified under its account instead.
+            verify=$(cf "/accounts/$CLOUDFLARE_ACCOUNT_ID/tokens/verify")
+            echo "account token: $(jq -c '{success, status: .result.status, errors: [.errors[]?.code]}' <<<"$verify")"
+          fi
+          [ "$(jq -r .success <<<"$verify")" = true ] \
+            || { echo "::error::CLOUDFLARE_API_TOKEN is not a valid, active token"; exit 1; }
+          acct=$(cf "/accounts/$CLOUDFLARE_ACCOUNT_ID")
+          echo "account: $(jq -c '{success, errors: [.errors[]?.code]}' <<<"$acct")"
+          [ "$(jq -r .success <<<"$acct")" = true ] \
+            || echo "::warning::the token cannot read the account CLOUDFLARE_ACCOUNT_ID names: wrong account id, or a token of another account"
+          scripts=$(cf "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")
+          echo "workers: $(jq -c '{success, count: (.result // [] | length), errors: [.errors[]? | {code, message}]}' <<<"$scripts")"
+          [ "$(jq -r .success <<<"$scripts")" = true ] \
+            || { echo "::error::the token may not list the account's Workers: it needs Account > Workers Scripts > Edit for this account"; exit 1; }
       - uses: actions/checkout@v7
         if: steps.secrets.outputs.present == 'true'
       - uses: actions/setup-node@v7
