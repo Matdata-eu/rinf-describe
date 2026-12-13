@@ -59,6 +59,8 @@ jobs:
         if: steps.secrets.outputs.present == 'true'
         run: |
           cf() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+          # A fingerprint of the account id, to compare with the dashboard's without printing it.
+          echo "account id: ${#CLOUDFLARE_ACCOUNT_ID} characters, sha256 $(printf %s "$CLOUDFLARE_ACCOUNT_ID" | sha256sum | cut -c1-12)"
           verify=$(cf /user/tokens/verify)
           echo "token: $(jq -c '{success, status: .result.status, errors: [.errors[]?.code]}' <<<"$verify")"
           if [ "$(jq -r .success <<<"$verify")" != true ]; then
