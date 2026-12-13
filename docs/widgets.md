@@ -418,7 +418,7 @@ sh:property [
     sh:path ( era:trackLoadCapability era:loadCapabilityLineCategory ) ;
     sh:name "Line category (load)" ; rd:key "load-category" ;
     sh:group shape:rt-characteristics ; sh:order 81 ;
-    dash:viewer rd:ScaleViewer ; rd:steps "A B1 B2 C2 C3 C4 D2 D3 D4 E4 E5" ;
+    dash:viewer rd:ScaleViewer ; rd:steps "A B1 B2 C2 C3 C4 D2 D3 D4 D4xL E4 E5" ;
 ] ;
 ```
 
@@ -468,13 +468,15 @@ platforms...) as chips.
 ## A section among its neighbours
 
 `rd:StretchViewer` draws a section of line with the sections either side of it on its
-national line, a few each way (`rd:around "2"`), as a strip at their km; `rd:value` names
+national line, a few each way (`rd:around "2"`), as a strip at their km. The path reaches
+the sections up to two operational points away (`shape:sol-hop` twice), not every section of
+the line; with a `line` column only those on the section's own line are kept; `rd:value` names
 the column drawn as a band (the highest speed). The section of the page is outlined; a
 click opens another.
 
 ```turtle
 sh:property [
-    sh:path ( era:nationalLine shape:sections-of-line ) ; rd:class era:SectionOfLine ;
+    sh:path ( shape:sol-hop shape:sol-hop ) ; rd:class era:SectionOfLine ;
     sh:name "On its line" ; rd:key "on-line" ;
     sh:group shape:sol-neighbours ; sh:order 5 ;
     dash:viewer rd:StretchViewer ; rd:value "speed" ; rd:around "2" ;
@@ -806,12 +808,13 @@ page adds them itself:
 
 Every page with a class shape also gets, without any shape:
 
-- **What it is part of** above the title: `era:isPartOf` (or a section's `era:nationalLine`)
-  followed up a few steps, each step opening its page, and below the title the first sentence
+- **What it is part of** above the title: `era:isPartOf` or the inverse `era:hasPart` (or a
+  section's `era:nationalLine`) followed up a few steps, the first by IRI where there are several, each step opening its page, and below the title the first sentence
   of ERA's definition of the class.
-- **A side menu** beside the tabs (above them on a narrow screen): **Find a fact** searches
-  every row of every class tab by its name, card and value and jumps to it; **On this tab**
-  lists the cards; and two lenses. **Where it comes from** shows under each row its property
+- **A side menu** beside the tabs: **Find a fact** searches every row of every class tab by
+  its name, card and value and jumps to it; **On this tab** lists the cards; and two lenses.
+  On a narrow screen the search and the lenses fold into one line above the tabs and **On this
+  tab** is left out (the cards follow each other there anyway). **Where it comes from** shows under each row its property
   path, its widget, and what ERA's SHACL shapes say of the property (datatype or class, how
   many values). **Check against ERA** marks rows that read one property of the resource and
   break ERA's SHACL shapes: a required value missing, more values than allowed, another

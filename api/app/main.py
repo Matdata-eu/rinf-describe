@@ -227,20 +227,26 @@ ERA = "http://data.europa.eu/949/"
 TRAIL_HOPS = 4
 
 
+class _NoTrail(Exception):
+    """The trail could not be read: not cached, so the next request tries again."""
+
+
 def _trail(env: str, iri: str) -> list[dict]:
-    """What the resource is part of, nearest first: era:isPartOf, or a section's era:nationalLine,
-    followed up a few steps (a tunnel, its track, its section of line, the line). Each step with
-    its label and the class it has a page for (or its ERA class)."""
-    step = f"(<{ERA}isPartOf>|<{ERA}nationalLine>)"
+    """What the resource is part of, nearest first: era:isPartOf (or the inverse era:hasPart,
+    as the pages' shape:part-of), or a section's era:nationalLine, followed up a few steps (a
+    tunnel, its track, its section of line, the line). Each step with its label, the class it
+    has a page for (or its ERA class) and that page's name. Where a resource is part of several
+    things, the first by IRI is taken, so the trail is stable."""
+    step = f"(<{ERA}isPartOf>|^<{ERA}hasPart>|<{ERA}nationalLine>)"
     nest, names = "", [f"?x{i}" for i in range(TRAIL_HOPS)]
     for i in reversed(range(TRAIL_HOPS)):
         prev = f"<{iri}>" if i == 0 else names[i - 1]
-        nest = f"OPTIONAL {{ {prev} {step} {names[i]} FILTER(isIRI({names[i]})) {nest} }}"
+        nest = f"OPTIONAL {{ {prev} {step} {names[i]} FILTER(isIRI({names[i]}) && {names[i]} != <{iri}>) {nest} }}"
     try:
-        rows = live.sparql(ENDPOINTS[env], f"SELECT {' '.join(names)} WHERE {{ {nest} }} LIMIT 1")
+        rows = live.sparql(ENDPOINTS[env], f"SELECT {' '.join(names)} WHERE {{ {nest} }} ORDER BY {' '.join(names)} LIMIT 1")
     except (httpx.HTTPError, live.Overloaded) as e:
         log.warning("%s: no trail: %s", env, e)
-        return []
+        raise _NoTrail from e
     chain: list[str] = []
     for n in names:
         v = rows[0].get(n[1:], {}).get("value") if rows else None
@@ -252,19 +258,28 @@ def _trail(env: str, iri: str) -> list[dict]:
     try:
         types = live.sparql(ENDPOINTS[env], "SELECT ?s ?t WHERE { VALUES ?s { " + " ".join(f"<{c}>" for c in chain)
                             + " } ?s a ?t FILTER(STRSTARTS(STR(?t), '" + ERA + "')) }")
-    except (httpx.HTTPError, live.Overloaded):
-        types = []
+    except (httpx.HTTPError, live.Overloaded) as e:
+        raise _NoTrail from e
     onto = _ontology(env)
-    paged = {s.class_iri for s in dset.shapes}
+    paged = {s.class_iri: s.label for s in dset.shapes}
     by: dict[str, list[str]] = {}
     for b in types:
         by.setdefault(b["s"]["value"], []).append(b["t"]["value"])
     labels = _labels(env, set(chain))
     out = []
     for c in chain:
-        ts = sorted(by.get(c, []), key=lambda t: (t not in paged, -onto.depth(t)))
-        out.append({"iri": c, "label": labels.get(c), "class": ts[0] if ts else None})
+        ts = sorted(by.get(c, []), key=lambda t: (t not in paged, -onto.depth(t), t))
+        cls = ts[0] if ts else None
+        name = paged.get(cls) or (onto.classes.get(cls) or {}).get("label") if cls else None
+        out.append({"iri": c, "label": labels.get(c), "class": cls, "classLabel": name})
     return out
+
+
+def _trail_or_none(env: str, iri: str) -> list[dict]:
+    try:
+        return _cached(("trail", env, iri), PAGE_CACHE_SECONDS, lambda: _trail(env, iri))
+    except _NoTrail:
+        return []
 
 
 def _definition(onto: ontology.Ontology, classes: list[str], pages: list[dict]) -> dict | None:
@@ -305,8 +320,7 @@ def describe(uri: str, env: str | None = None):
         pages.append({"shape": ds.iri, "class": ds.class_iri, "label": d["label"], "rows": d["rows"],
                       "groups": d["groups"], "doc": doc})
         terms.update(_terms(ds, doc, onto))
-    trail = _cached(("trail", env, iri), PAGE_CACHE_SECONDS, lambda: _trail(env, iri)) if p["classes"] else []
-    labels.update({t["class"]: lb for t in trail if t["class"] and (lb := (onto.classes.get(t["class"]) or {}).get("label"))})
+    trail = _trail_or_none(env, iri) if p["classes"] else []
     return {"iri": iri, "env": env, "source": "live" if p["classes"] or p["counts"]["out"] else "missing",
             "trail": trail, "definition": _definition(onto, p["classes"], pages),
             "rules": _rules(onto, p["classes"], terms),

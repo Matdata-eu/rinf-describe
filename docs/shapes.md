@@ -101,7 +101,7 @@ Each widget with a shape snippet and a screenshot: [widgets.md](widgets.md).
 | `rd:ScaleViewer` | A value among the steps of its ordered scale (line category, ETCS level) | `sh:path`, `rd:steps "A B1 B2 C2"` |
 | `rd:SeparationViewer` | Phase and system separations as sketches with their length, km and signs | `sh:path`, `sh:node shape:separation` (`type`, `km`, `length`, `breaker`, `pantograph`, `change`) |
 | `rd:TrackGraphViewer` | A running track between its operational points with the tracks that meet it at either end, its parts as chips | `rd:section`, `rd:start`, `rd:end`, `rd:id`, `rd:direction`; `rd:neighbours "graph-start graph-end"`, `rd:on "graph-on"` |
-| `rd:StretchViewer` | A section of line among the sections either side of it on its line, at their km | `sh:path` to the line's sections, `sh:node` (as the line profile), `rd:value`, `rd:around` |
+| `rd:StretchViewer` | A section of line among the sections either side of it on its line, at their km | `sh:path` to the nearby sections, `sh:node` (as the line profile, plus `line` to keep those on the same line), `rd:value`, `rd:around` |
 | `rd:ValidityViewer` | Validity period on a time axis with today marked | `rd:begin`, `rd:end` (`era:validity` is an `era:TemporalFeature`, a `time:TemporalDuration`) |
 | `rd:ParameterIndexViewer` | Every RINF parameter of the resource (and of the non-infrastructure resources it links to: contact line system, ETCS...) by RINF index chapter, with a filter; parameters marked not applicable or not yet available too | No path; optional `rd:indexRoot "1.2.1"` (default: the root most parameters share) |
 | `rd:DocumentViewer` | `era:Document` resources as cards: file type, name, open link | `sh:path`, `sh:node shape:document-card` |
