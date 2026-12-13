@@ -29,6 +29,7 @@
   --ok-soft: #dcf5e8;
   --warn: #b54708;
   --shadow: 0 1px 2px rgb(16 24 40 / 5%), 0 4px 16px rgb(16 24 40 / 6%);
+  --strip-copper: #b8692f; --strip-carbon: #3a3f47;
   --radius: 10px;
   --radius-sm: 6px;
   --top-h: 52px;
@@ -45,6 +46,7 @@
     --signal-ink: #f5c242; --signal-soft: #3a2f0c; --danger: #f97066; --danger-soft: #3d1512;
     --ok: #47cd89; --ok-bar: #32a56f; --ok-soft: #0f3324; --warn: #fdb022;
     --shadow: 0 1px 3px rgb(0 0 0 / 40%);
+    --strip-copper: #d98b4f; --strip-carbon: #9aa3ad;
   }
 }
 :root[data-theme=dark] {
@@ -53,6 +55,7 @@
   --signal-ink: #f5c242; --signal-soft: #3a2f0c; --danger: #f97066; --danger-soft: #3d1512;
   --ok: #47cd89; --ok-bar: #32a56f; --ok-soft: #0f3324; --warn: #fdb022;
   --shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  --strip-copper: #d98b4f; --strip-carbon: #9aa3ad;
 }
 
 * { box-sizing: border-box; }
@@ -786,9 +789,10 @@ body.uml-full-open { overflow: hidden; }
 .sep-facts { margin: 2px 0 0; }
 
 /* km strips: cursor, readout, zoom */
-.km-strip { display: grid; gap: 4px; }
-.km-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
-.km-hint { margin: 0; }
+.km-strip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.km-strip > * { min-width: 0; }
+.km-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.km-hint { margin: 0; min-width: 0; flex: 1 1 200px; }
 .km-frame { position: relative; }
 .km-stage { position: relative; touch-action: pan-y; cursor: crosshair; outline-offset: 2px; }
 .km-cursor { stroke: var(--signal); stroke-width: 1.5; pointer-events: none; }
@@ -799,7 +803,6 @@ body.uml-full-open { overflow: hidden; }
 .km-readout-km { font-weight: 600; }
 .km-readout .rd-line { display: flex; gap: 6px; align-items: baseline; }
 .km-readout .rd-name { color: var(--muted); white-space: nowrap; }
-.pr-none { fill: url(#pr-hatch); }
 .pr-hatch-line { stroke: var(--line-strong); stroke-width: 1; opacity: .5; }
 
 /* operational points along a line */

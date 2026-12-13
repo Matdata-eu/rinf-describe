@@ -222,7 +222,9 @@ shape:section-of-line
     # --- Neighbouring sections: this one among those before and after it on its line, then
     # the ones that go on from either end ---
     sh:property [
-        sh:path ( era:nationalLine shape:sections-of-line ) ; rd:class era:SectionOfLine ;
+        # Sections up to two operational points away (the section itself included), not every
+        # section of the line: the widget keeps the ones on this section's line.
+        sh:path ( shape:sol-hop shape:sol-hop ) ; rd:class era:SectionOfLine ;
         sh:name "On its line" ; rd:key "on-line" ;
         sh:group shape:sol-neighbours ; sh:order 5 ;
         dash:viewer rd:StretchViewer ; rd:value "speed" ; rd:around "2" ;
@@ -240,9 +242,14 @@ shape:section-of-line
     # The tracks table lists the parts already.
     sh:property [ rd:key "parts" ; sh:deactivated true ] .
 
-# A section of line on its line, for rd:StretchViewer: its ends, km and top speed.
+# From a section of line to the sections that share one of its operational points.
+shape:sol-hop rdf:first [ sh:alternativePath ( era:opStart era:opEnd ) ] ;
+    rdf:rest ( [ sh:inversePath [ sh:alternativePath ( era:opStart era:opEnd ) ] ] ) .
+
+# A section of line on its line, for rd:StretchViewer: its line, ends, km and top speed.
 shape:sol-line-row
     a sh:NodeShape ;
+    sh:property [ sh:path era:nationalLine ; rd:key "line" ; sh:order 5 ] ;
     sh:property [ sh:path era:opStart ; rd:key "from" ; sh:order 10 ] ;
     sh:property [ sh:path era:opEnd ; rd:key "to" ; sh:order 20 ] ;
     sh:property [ sh:path ( era:netReference era:startsAt era:hasLrsCoordinate era:kmPost era:kilometer ) ; rd:key "start-km" ; sh:order 30 ] ;

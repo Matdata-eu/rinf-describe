@@ -20,6 +20,8 @@ const num = (v: string | undefined) => { const x = Number(v); return v !== undef
 
 /** Where each section lies along the line, in km: from its start km and length (or end km).
  * When most sections lack a km, they are chained from end to start in the order they connect. */
+let hatches = 0;
+
 export function place(items: Item[]): Placed[] {
   const at = (it: Item, end: boolean) => {
     const km = num(it.cells[end ? 'end-km' : 'start-km']?.[0]?.value);
@@ -103,13 +105,15 @@ export const LineProfileViewer: Widget = {
       for (const p of placed) { const t0 = top(p.it.aggregates?.[col.key]); if (t0) { const n = termText(t0, labels); if (!cats.includes(n)) cats.push(n); } }
       catsOf.set(col.key, cats);
     }
+    // A pattern id of its own: several profiles can be on one page.
+    const hatch = `pr-hatch-${++hatches}`;
     const draw = (w0: number, w1: number) => {
       const span = w1 - w0 || 1;
       const x = (km: number) => L + ((km - w0) / span) * (W - L - R);
       const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'profile-svg', role: 'img', 'aria-label': `Line profile over ${formatNumber(Math.round(fullSpan * 10) / 10)} km` }) as SVGSVGElement;
       const clip = `pr-clip-${Math.random().toString(36).slice(2, 8)}`;
       svg.append(s('defs', {},
-        s('pattern', { id: 'pr-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, s('path', { d: 'M0 0V6', class: 'pr-hatch-line' })),
+        s('pattern', { id: hatch, width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, s('path', { d: 'M0 0V6', class: 'pr-hatch-line' })),
         s('clipPath', { id: clip }, s('rect', { x: L, y: 0, width: W - L - R, height: H }))));
       const g = s('g', { 'clip-path': `url(#${clip})` });
       const visible = placed.filter((p) => p.to >= w0 && p.from <= w1);
@@ -140,7 +144,7 @@ export const LineProfileViewer: Widget = {
         placed.forEach((p, j) => {
           const a0 = aggs[j];
           const has = a0 && (a0.count || a0.max !== undefined || a0.values?.length || a0.sum !== undefined);
-          if (!has && p.to >= w0 && p.from <= w1) g.append(s('rect', { x: x(p.from), y, width: Math.max(0.5, x(p.to) - x(p.from)), height: LANE, class: 'pr-none' }));
+          if (!has && p.to >= w0 && p.from <= w1) g.append(s('rect', { x: x(p.from), y, width: Math.max(0.5, x(p.to) - x(p.from)), height: LANE, class: 'pr-none', fill: `url(#${hatch})` }));
         });
         if (profiles.has(col.key)) {
           const per = placed.map((p, j) => gradientSteps((aggs[j]?.values ?? []).map((v) => v.value ?? ''), p.from, p.to));

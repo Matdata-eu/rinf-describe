@@ -12,11 +12,17 @@ export function trailNav(r: DescribeResponse): HTMLElement | null {
   if (!r.trail?.length) return null;
   const steps = [...r.trail].reverse();
   return h('nav', { class: 'trail', 'aria-label': 'Part of' },
-    h('ol', null, steps.map((t) => h('li', null,
-      h('a', { href: describeHref(t.iri, r.env), 'data-nav': true, title: t.class ? `${className(t.class, r)}: ${t.iri}` : t.iri },
-        t.class ? classIcon(t.class, 14) : null,
-        h('span', { class: 'trail-class' }, t.class ? className(t.class, r) : ''),
-        ' ', t.label ?? iriLabel(t.iri, r.labels)))),
+    h('ol', null, steps.map((t) => {
+      const cls = t.classLabel ?? (t.class ? className(t.class, r) : '');
+      const label = t.label ?? iriLabel(t.iri, r.labels);
+      // No class before a label that already says it ("Section of line A - B").
+      const showClass = cls && !label.toLowerCase().startsWith(cls.toLowerCase());
+      return h('li', null,
+        h('a', { href: describeHref(t.iri, r.env), 'data-nav': true, title: cls ? `${cls}: ${t.iri}` : t.iri },
+          t.class ? classIcon(t.class, 14) : null,
+          showClass ? h('span', { class: 'trail-class' }, cls) : null,
+          ' ', label));
+    }),
     h('li', { 'aria-current': 'page' }, r.title ?? iriLabel(r.iri, r.labels))));
 }
 
@@ -71,41 +77,50 @@ export interface Section { id: string; label: string }
 export function sideMenu(facts: Fact[], go: (f: Fact) => void, lens: (name: 'shape' | 'quality', on: boolean) => void): {
   el: HTMLElement; setSections: (s: Section[]) => void;
 } {
-  const input = h('input', { type: 'search', class: 'find-input', placeholder: 'Find a fact', 'aria-label': 'Find a fact on this page', autocomplete: 'off' });
-  const hits = h('ul', { class: 'find-hits', role: 'listbox', hidden: true });
+  const input = h('input', { type: 'search', class: 'find-input', placeholder: 'Find a fact', 'aria-label': 'Find a fact on this page', autocomplete: 'off',
+    role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'find-hits', 'aria-autocomplete': 'list' });
+  const hits = h('ul', { class: 'find-hits', id: 'find-hits', role: 'listbox', 'aria-label': 'Facts found', hidden: true });
+  const status = h('p', { class: 'sr-only', 'aria-live': 'polite' });
+  const setActive = () => {
+    [...hits.children].forEach((li, i) => { li.classList.toggle('active', i === active); li.setAttribute('aria-selected', String(i === active)); });
+    if (active >= 0) input.setAttribute('aria-activedescendant', `find-hit-${active}`); else input.removeAttribute('aria-activedescendant');
+  };
+  const open = (on: boolean) => { hits.hidden = !on; input.setAttribute('aria-expanded', String(on)); if (!on) input.removeAttribute('aria-activedescendant'); };
   let found: Fact[] = [];
   let active = -1;
   const show = () => {
     found = findFacts(facts, input.value);
     active = found.length ? 0 : -1;
-    hits.hidden = !input.value.trim();
+    open(!!input.value.trim());
+    status.textContent = input.value.trim() ? (found.length ? `${found.length} found` : 'Nothing found') : '';
     hits.replaceChildren(...(found.length
       ? found.map((f, i) => {
-        const li = h('li', { role: 'option', class: i === active ? 'active' : null },
+        const li = h('li', { role: 'option', id: `find-hit-${i}` },
           h('span', { class: 'find-name' }, f.name), h('span', { class: 'find-where muted small' }, `${f.tabLabel} · ${f.group}`),
           f.text ? h('span', { class: 'find-value small' }, f.text.length > 80 ? `${f.text.slice(0, 80)}…` : f.text) : null);
         li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(f); });
         return li;
       })
-      : [h('li', { class: 'empty muted small' }, 'Nothing on this page matches.')]));
+      : [h('li', { class: 'empty muted small', role: 'presentation' }, 'Nothing on this page matches.')]));
+    setActive();
   };
-  const pick = (f: Fact) => { hits.hidden = true; go(f); };
+  const pick = (f: Fact) => { open(false); go(f); };
   input.addEventListener('input', show);
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!found.length) return;
       e.preventDefault();
       active = (active + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length;
-      [...hits.children].forEach((li, i) => li.classList.toggle('active', i === active));
+      setActive();
     } else if (e.key === 'Enter' && active >= 0) {
       e.preventDefault();
       pick(found[active]);
     } else if (e.key === 'Escape') {
       input.value = '';
-      hits.hidden = true;
+      open(false);
     }
   });
-  input.addEventListener('blur', () => { hits.hidden = true; });
+  input.addEventListener('blur', () => open(false));
   input.addEventListener('focus', () => { if (input.value.trim()) show(); });
 
   const list = h('ul', { class: 'side-sections' });
@@ -127,14 +142,15 @@ export function sideMenu(facts: Fact[], go: (f: Fact) => void, lens: (name: 'sha
     toggle('shape', 'Where it comes from', 'Show the property path behind each row and what ERA\'s SHACL shapes expect of it'),
     toggle('quality', 'Check against ERA', 'Mark rows that ERA\'s SHACL shapes require but the data lacks, or that hold more values or another datatype than allowed'));
   const el = h('aside', { class: 'side-menu', 'aria-label': 'On this page' },
-    h('div', { class: 'find' }, input, hits), sections, lenses);
+    h('div', { class: 'find' }, input, hits, status), sections, lenses);
   return { el, setSections };
 }
 
 /** Scroll to an element and mark it for a moment. */
 export function flash(el: Element | null): void {
   if (!el) return;
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
   el.classList.remove('flash');
   void (el as HTMLElement).offsetWidth;
   el.classList.add('flash');

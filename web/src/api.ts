@@ -98,7 +98,7 @@ export interface DescribeResponse {
   rules?: Record<string, Rule>;
 }
 
-export interface TrailStep { iri: string; label: string | null; class: string | null }
+export interface TrailStep { iri: string; label: string | null; class: string | null; classLabel?: string | null }
 
 /** What ERA's SHACL shapes say about a property: its datatype or class, how many values, and
  * the class whose shape says it. */

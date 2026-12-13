@@ -108,12 +108,14 @@ function energySupply(v: Term, labels: Record<string, string>): SVGElement {
     sup?.ac ? s('path', { d: 'M18 64q4-5 8 0t8 0 8 0 8 0', class: 'outline' }) : s('path', { d: 'M18 64h28', class: 'outline' }));
 }
 
-/** The kind of contact line: overhead (10), third rail (20) or none (40), from the concept or its label. */
-export function contactLineOf(v: Term, labels: Record<string, string>): 'overhead' | 'third-rail' | 'none' | null {
+/** The kind of contact line: overhead (10), third rail (20), fourth rail (30) or none (40), from
+ * the concept or its label. */
+export function contactLineOf(v: Term, labels: Record<string, string>): 'overhead' | 'third-rail' | 'fourth-rail' | 'none' | null {
   const code = /contact-line-systems\/(\d+)$/.exec(v.iri ?? '')?.[1];
   const l = (v.iri ? labels[v.iri] ?? '' : v.value ?? '').toLowerCase();
   if (code === '10' || /overhead|ocl/.test(l)) return 'overhead';
   if (code === '20' || /third rail/.test(l)) return 'third-rail';
+  if (code === '30' || /fourth rail/.test(l)) return 'fourth-rail';
   if (code === '40' || /not electrified/.test(l)) return 'none';
   return null;
 }
@@ -124,6 +126,8 @@ function contactLine(v: Term, labels: Record<string, string>): SVGElement {
   const parts: SVGElement[] = [s('path', { d: 'M4 60h56', class: 'base' })];
   if (k === 'overhead') parts.push(s('path', { d: 'M12 60V14M52 60V14M8 18h48M12 24h40', class: 'outline' }), s('path', { d: 'M22 18v6M32 18v6M42 18v6', class: 'tick-line' }));
   else if (k === 'third-rail') parts.push(s('path', { d: 'M4 50h56', class: 'outline' }), s('path', { d: 'M14 50v10M30 50v10M46 50v10', class: 'tick-line' }));
+  // A fourth rail: the third beside the track and the return rail between the running rails.
+  else if (k === 'fourth-rail') parts.push(s('path', { d: 'M4 46h56M4 54h56', class: 'outline' }), s('path', { d: 'M14 46v14M46 46v14', class: 'tick-line' }));
   else parts.push(s('path', { d: 'M22 20l20 24M42 20L22 44', class: k === 'none' ? 'outline muted-stroke' : 'outline dashed' }));
   return s('svg', { viewBox: '0 0 64 72', class: 'symbol', 'aria-hidden': 'true' }, ...parts);
 }
@@ -142,11 +146,11 @@ export function stripOf(v: Term, labels: Record<string, string>): 'copper' | 'ca
 function contactStrip(v: Term, labels: Record<string, string>): SVGElement {
   // A pantograph head under the wire, its strip in the colour of its material.
   const m = stripOf(v, labels);
-  const fill = m === 'copper' ? '#b8692f' : m === 'carbon' ? '#3a3f47' : m === 'clad' ? '#3a3f47' : 'none';
+  const fill = m === 'copper' ? 'var(--strip-copper)' : m === 'carbon' || m === 'clad' ? 'var(--strip-carbon)' : 'none';
   return s('svg', { viewBox: '0 0 64 72', class: 'symbol', 'aria-hidden': 'true' },
     s('path', { d: 'M4 12h56', class: 'base' }),
     s('rect', { x: 10, y: 16, width: 44, height: 7, rx: 3, style: `fill:${fill}`, class: m ? null : 'outline dashed' }),
-    ...(m === 'clad' ? [s('path', { d: 'M12 17.5h40', style: 'stroke:#b8692f;stroke-width:2.5;stroke-linecap:round' })] : []),
+    ...(m === 'clad' ? [s('path', { d: 'M12 17.5h40', style: 'stroke:var(--strip-copper);stroke-width:2.5;stroke-linecap:round' })] : []),
     s('path', { d: 'M8 23c4 0 4 4 8 4M56 23c-4 0-4 4-8 4M20 27l12 18 12-18M32 45v14M20 59h24', class: 'outline' }));
 }
 
@@ -204,7 +208,7 @@ export function symbolHint(symbol: string, v: Term, labels: Record<string, strin
       const mm = Number(/(\d{3,4})/.exec(label)?.[1]);
       if (!Number.isFinite(mm)) return null;
       if (mm === 1435) return 'standard gauge';
-      if (mm === 1520 || mm === 1524) return 'Russian broad gauge';
+      if (mm === 1520 || mm === 1524) return '1520/1524 mm broad gauge';
       if (mm === 1668) return 'Iberian broad gauge';
       if (mm === 1600) return 'Irish broad gauge';
       if (mm === 1000) return 'metre gauge';
@@ -222,7 +226,7 @@ export function symbolHint(symbol: string, v: Term, labels: Record<string, strin
     }
     case 'contact-line': {
       const k = contactLineOf(v, labels);
-      return k === 'overhead' ? 'a wire above the track' : k === 'third-rail' ? 'a rail beside the track' : k === 'none' ? 'no electric power' : null;
+      return k === 'overhead' ? 'a wire above the track' : k === 'third-rail' ? 'a rail beside the track' : k === 'fourth-rail' ? 'a rail beside the track, a return rail between' : k === 'none' ? 'no electric power' : null;
     }
     case 'contact-strip': {
       const m = stripOf(v, labels);

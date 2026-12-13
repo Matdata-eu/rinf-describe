@@ -28,7 +28,8 @@ export function kmStrip(o: StripOptions): HTMLElement {
   let [lo, hi] = o.full;
   let cursor: number | null = null;
   const stage = h('div', { class: 'km-stage', tabindex: '0', role: 'group', 'aria-label': `${o.label}. Arrow keys move along the km, plus and minus zoom.` });
-  const readout = h('div', { class: 'km-readout small', 'aria-live': 'polite' });
+  // Announced only when moved with the keys: a pointer moves it on every pixel.
+  const readout = h('div', { class: 'km-readout small', 'aria-live': 'off' });
   const reset = h('button', { class: 'btn ghost small km-reset', type: 'button', hidden: true }, 'Show all');
   const hint = h('p', { class: 'muted small km-hint' }, 'Point at the strip to read it at a km; drag over a stretch or Ctrl + scroll to zoom.');
   let svg: SVGSVGElement;
@@ -76,6 +77,7 @@ export function kmStrip(o: StripOptions): HTMLElement {
     stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', (e) => {
+    readout.setAttribute('aria-live', 'off');
     const km = kmAt(e.clientX);
     show(km);
     if (dragFrom !== null) {
@@ -100,6 +102,7 @@ export function kmStrip(o: StripOptions): HTMLElement {
     zoom(km - (km - lo) * f, km + (hi - km) * f);
   }, { passive: false });
   stage.addEventListener('keydown', (e) => {
+    readout.setAttribute('aria-live', 'polite');
     const step = (hi - lo) / 100;
     const at = cursor ?? (lo + hi) / 2;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
