@@ -51,7 +51,8 @@ docker compose pull && docker compose up -d     # http://<host>:8090
 ```
 
 How it fits together: [docs/architecture.md](docs/architecture.md). Search engines:
-[docs/seo.md](docs/seo.md). Privacy statement: [docs/privacy.md](docs/privacy.md).
+[docs/seo.md](docs/seo.md). Privacy statement: [docs/privacy.md](docs/privacy.md). Every pull request gets a preview site
+on Cloudflare: [preview/README.md](preview/README.md).
 
 ## Layout
 
@@ -61,6 +62,7 @@ How it fits together: [docs/architecture.md](docs/architecture.md). Search engin
 | `api/` | FastAPI service: builds the pages from ERA's SPARQL endpoint |
 | `web/` | TypeScript + Vite UI |
 | `site/` | Your own pages, such as `privacy.html` |
+| `preview/` | Cloudflare Worker of the pull request preview sites |
 | `scripts/` | Benchmark of pages against ERA's endpoint |
 | `tests/` | The shapes, evaluated on a Luxembourg sample of ERA's data |
 

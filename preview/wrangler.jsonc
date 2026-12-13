@@ -1,0 +1,30 @@
+// Cloudflare preview sites of RINF Describe (preview/README.md). Production is not here: it
+// runs on the Hetzner server (deploy/server/README.md).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rinf-describe-preview",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // main's site at rinf-describe-preview.<subdomain>.workers.dev, one Preview per pull request
+  // at pr-<n>-rinf-describe-preview.<subdomain>.workers.dev.
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    // Every path is the app's index.html unless it is a file, as nginx's try_files does.
+    "not_found_handling": "single-page-application",
+    // The Worker answers first, so every response gets the headers and /api/ is forwarded.
+    "run_worker_first": true
+  },
+  "vars": {
+    "API_ORIGIN": "https://rinf-describe.matdata.eu"
+  },
+  // Previews take nothing from the top level: their own copy of the settings.
+  "previews": {
+    "vars": {
+      "API_ORIGIN": "https://rinf-describe.matdata.eu"
+    }
+  },
+  "observability": { "enabled": true }
+}
