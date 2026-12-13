@@ -1,0 +1,164 @@
+name: Preview
+
+# Cloudflare preview sites (preview/README.md): the web app of every pull request, and of main,
+# on a Cloudflare Worker that forwards /api/ to the production API. A pull request gets
+# https://pr-<n>-rinf-describe-preview.<subdomain>.workers.dev, linked in a comment that each
+# push updates; closing the pull request deletes its preview. main is at
+# https://rinf-describe-preview.<subdomain>.workers.dev. Production itself is not touched: it is
+# the tag-triggered Deploy workflow.
+#
+# The API is production's, so a pull request that changes api/ or shapes/ shows the pages as
+# production builds them; the comment says so.
+#
+# Needs, under Settings > Secrets and variables > Actions (repository):
+#   secret CLOUDFLARE_API_TOKEN    token with Account > Workers Scripts > Edit
+#   secret CLOUDFLARE_ACCOUNT_ID   the Cloudflare account's id
+# Without them (and on pull requests from forks, which get no secrets) the job is skipped.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  deploy:
+    if: >-
+      github.event.action != 'closed' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: preview
+      url: ${{ steps.up.outputs.url }}
+    steps:
+      - name: Are the Cloudflare secrets set?
+        id: secrets
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set: no preview"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.present == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            preview/package-lock.json
+      - name: Build the web app
+        if: steps.secrets.outputs.present == 'true'
+        working-directory: web
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          npm ci --no-audit --no-fund
+          # The footer's version names what is previewed, e.g. "1.4.0+pr34.ab12cd3".
+          base=$(node -p "require('./package.json').version")
+          if [ -n "$PR" ]; then export APP_VERSION="$base+pr$PR.${SHA:0:7}"; else export APP_VERSION="$base+main.${SHA:0:7}"; fi
+          npm run build
+      - name: Upload to Cloudflare
+        if: steps.secrets.outputs.present == 'true'
+        id: up
+        working-directory: preview
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+          npm ci --no-audit --no-fund
+          # Previews need the Worker to exist: the very first run creates it with this commit.
+          npx wrangler deployments list >/dev/null 2>&1 \
+            || { echo "::notice::first run: creating the Worker"; npx wrangler deploy --var "PREVIEW_NAME:main"; }
+          if [ -n "$PR" ]; then
+            out=$(npx wrangler preview --name "pr-$PR" --var "PREVIEW_NAME:pr-$PR" --json \
+              --message "PR #$PR ${GITHUB_SHA:0:7}" | tee /dev/stderr)
+            url=$(jq -er '.preview.urls[0] // .preview_urls[0]' <<<"$out" 2>/dev/null \
+              || grep -oE 'https://[a-z0-9.-]+\.workers\.dev' <<<"$out" | head -1)
+          else
+            out=$(npx wrangler deploy --var "PREVIEW_NAME:main" | tee /dev/stderr)
+            url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' <<<"$out" | head -1)
+          fi
+          [ -n "$url" ] || { echo "::error::no preview URL in wrangler's output"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the preview answers
+        if: steps.secrets.outputs.present == 'true'
+        env:
+          URL: ${{ steps.up.outputs.url }}
+        run: |
+          for i in $(seq 12); do
+            curl -fsS "$URL/api/health" >/dev/null && curl -fsS "$URL/" | grep -qi '<!doctype html>' && { echo "up: $URL"; exit 0; }
+            sleep 5
+          done
+          echo "::error::$URL does not answer"; exit 1
+      - name: Comment on the pull request
+        if: steps.secrets.outputs.present == 'true' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.up.outputs.url }}
+        run: |
+          marker='<!-- rinf-describe-preview -->'
+          backend=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate \
+            --jq '.[].filename' | grep -E '^(api|shapes)/' | head -5 || true)
+          {
+            echo "$marker"
+            echo "**Preview:** $URL"
+            echo
+            echo "Web app of ${SHA:0:7}, with the production API (https://rinf-describe.matdata.eu)."
+            if [ -n "$backend" ]; then
+              echo
+              echo "> [!NOTE]"
+              echo "> This pull request also changes the API or the shapes, which the preview does not run: pages are built as production builds them. Run the stack locally (\`docker compose up --build\`) to see those changes."
+            fi
+          } > body.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@body.md >/dev/null
+          fi
+
+  # Closing (or merging) a pull request deletes its preview.
+  cleanup:
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/setup-node@v7
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version: 22
+      - name: Delete the preview
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: preview
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx wrangler preview delete --name "pr-$PR" --skip-confirmation \
+            || echo "::notice::no preview pr-$PR to delete"
