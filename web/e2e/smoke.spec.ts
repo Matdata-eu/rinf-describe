@@ -75,3 +75,30 @@ test('every class page of the sample opens', async ({ page, request }) => {
   }
   expect(errors).toEqual([]);
 });
+
+test('find a fact jumps to a row and the lenses show where rows come from', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, `/describe?uri=${encodeURIComponent(SOL)}&env=prod`);
+  await expect(page.getByRole('navigation', { name: 'Part of' })).toBeVisible();
+  const find = page.getByRole('combobox', { name: 'Find a fact on this page' });
+  await find.fill('length');
+  await expect(find).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('listbox', { name: 'Facts found' }).getByRole('option').first()).toContainText(/length/i);
+  await find.press('Enter');
+  await expect(page.locator('.row.flash, .card.flash')).toHaveCount(1);
+  await page.getByLabel('Where it comes from').check();
+  await expect(page.locator('.shape-note').first()).toBeVisible();
+  await expect(page.locator('.shape-note', { hasText: 'era:lengthOfSectionOfLine' }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('pages with a km strip do not scroll sideways on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  for (const iri of [`${ERA}lrs/3d5c54deb2`]) {
+    await open(page, `/describe?uri=${encodeURIComponent(iri)}&env=prod`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('.loading')).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('.km-strip').first(), iri).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), iri).toBeLessThanOrEqual(0);
+  }
+});

@@ -15,6 +15,7 @@ import { dataModelView } from './widgets/datamodel.ts';
 import { graphView } from './widgets/graph.ts';
 import { widgetFor, type Ctx } from './widgets/index.ts';
 import { indexRoots } from './widgets/parameters.ts';
+import { checkRow, definitionLine, entryText, flash, qualityNote, shapeNote, sideMenu, trailNav, type Fact, type Section } from './pagetools.ts';
 
 /** Most triples an export holds (TRIPLES_MAX in api/app/main.py). */
 const EXPORT_MAX = 5000;
@@ -40,32 +41,54 @@ function pageRoots(page: ClassPage, r: DescribeResponse): string[] {
   return indexRoots(ps, r.terms ?? {});
 }
 
-function card(lg: LaidGroup, page: ClassPage, r: DescribeResponse, roots: string[]): HTMLElement | null {
+/** Id of a row's element on the page, for Find a fact. */
+function rowId(pageIndex: number, key: string): string {
+  return `row-${pageIndex}-${key}`.replace(/[^\w-]+/g, '-');
+}
+
+/** Id of a card on the page, for the side menu. */
+function groupId(lg: LaidGroup): string {
+  return `g-${lg.group.iri || 'other'}`.replace(/[^\w-]+/g, '-');
+}
+
+function card(lg: LaidGroup, page: ClassPage, r: DescribeResponse, roots: string[], pageIndex: number): HTMLElement | null {
   const parts: Node[] = [];
   let wide = false;
+  let shown = 0;
   for (const row of lg.rows) {
     const ctx = ctxFor(row, page, r);
     const entry = ctx.entry;
     const name = row.name ?? humanize(row.key);
-    const tip = helpText(r.terms?.[helpPredicate(row.path) ?? ''], row.path, roots);
+    const pred = helpPredicate(row.path) ?? '';
+    const tip = helpText(r.terms?.[pred], row.path, roots);
+    const rule = r.rules?.[pred];
+    const notes = [shapeNote(row, rule), row.settings?.table ? null : qualityNote(checkRow(row, entry, rule))];
+    const id = rowId(pageIndex, row.key);
     if (isEmpty(entry) && !row.settings?.figures) {
       const st = statusOf(row, page);
-      if (st) parts.push(h('div', { class: 'row' }, h('dt', { title: tip }, name), h('dd', null, h('span', { class: 'chip status' }, STATUS_TEXT[st]))));
+      if (st) {
+        shown++;
+        parts.push(h('div', { class: 'row', id }, h('dt', { title: tip }, name), h('dd', null, h('span', { class: 'chip status' }, STATUS_TEXT[st]), notes)));
+      } else if (notes[1]) {
+        // Only under the quality lens: a row ERA requires that has no value.
+        parts.push(h('div', { class: 'row lens-only', id }, h('dt', { title: tip }, name), h('dd', null, h('span', { class: 'muted' }, 'No value'), notes)));
+      }
       continue;
     }
     const w = widgetFor(ctx);
     const node = w.render(ctx);
     if (!node) continue;
+    shown++;
     if (w.wide) {
       wide = true;
-      parts.push(h('div', { class: 'row wide' }, lg.rows.length > 1 || name !== lg.group.label ? h('h3', { class: 'row-title', title: tip }, name) : null, node));
+      parts.push(h('div', { class: 'row wide', id }, lg.rows.length > 1 || name !== lg.group.label ? h('h3', { class: 'row-title', title: tip }, name) : null, notes, node));
     } else {
-      parts.push(h('div', { class: 'row' }, h('dt', { title: tip }, name), h('dd', null, node)));
+      parts.push(h('div', { class: 'row', id }, h('dt', { title: tip }, name), h('dd', null, node, notes)));
     }
   }
   if (!parts.length) return null;
-  const id = `g-${lg.group.iri || 'other'}`.replace(/[^\w-]+/g, '-');
-  return h('section', { class: `card${wide ? ' wide' : ''}`, 'aria-labelledby': id },
+  const id = groupId(lg);
+  return h('section', { class: `card${wide ? ' wide' : ''}${shown ? '' : ' lens-only'}`, 'aria-labelledby': id, id: `${id}-card` },
     h('h2', { id }, lg.group.label), h('dl', { class: 'rows' }, parts));
 }
 
@@ -108,8 +131,10 @@ function header(r: DescribeResponse, cfg: Config, badges: string[]): HTMLElement
           : null))
     : null;
   return h('header', { class: 'page-head' },
+    trailNav(r),
     h('div', { class: 'classes' }, classes.map((c) => h('span', { class: `class-pill${r.pages.some((p) => p.class === c) ? '' : ' quiet'}`, title: c }, classIcon(c, 14), classLabel(c)))),
     h('div', { class: 'title-line' }, icon ? h('span', { class: 'title-icon' }, iconElement(icon, 24)) : null, h('h1', null, r.title ?? iriLabel(r.iri, r.labels))),
+    definitionLine(r),
     h('div', { class: 'iri-line' }, h('a', { class: 'mono iri', href: r.iri, rel: 'noopener noreferrer', target: '_blank', title: 'Open the IRI' }, r.iri), copy, atlas, exports),
     badges.length ? h('ul', { class: 'badges', 'aria-label': 'Key information' }, badges.map((b) => h('li', { class: 'badge' }, b))) : null,
     meta.length ? h('p', { class: 'meta muted small' }, joined(meta)) : null);
@@ -161,15 +186,33 @@ export function describePage(r: DescribeResponse, cfg: Config, wantTab: string |
   const tabs: Tab[] = [];
   const badges: string[] = [];
   const overview: Node[] = [];
-  for (const page of r.pages) {
+  const facts: Fact[] = [];
+  const sections = new Map<string, Section[]>();
+  const addSection = (tab: string, s: Section) => {
+    if (!sections.has(tab)) sections.set(tab, []);
+    sections.get(tab)!.push(s);
+  };
+  r.pages.forEach((page, pi) => {
     const lay = layout(page);
     for (const b of lay.badges) {
       const t = badgeText(b, page.doc.rows[b.key], r.labels);
       if (t && !badges.includes(t)) badges.push(t);
     }
+    const roots = pageRoots(page, r);
     for (const t of lay.tabs) {
-      const roots = pageRoots(page, r);
-      const cards = t.groups.map((g) => card(g, page, r, roots)).filter((c): c is HTMLElement => !!c);
+      const cards: HTMLElement[] = [];
+      for (const g of t.groups) {
+        const c = card(g, page, r, roots, pi);
+        if (!c) continue;
+        cards.push(c);
+        if (!c.classList.contains('lens-only')) addSection(t.key, { id: c.id, label: g.group.label });
+        for (const row of g.rows) {
+          if (!c.querySelector(`#${rowId(pi, row.key)}:not(.lens-only)`)) continue;
+          const entry = page.doc.rows[row.settings?.table ?? row.key];
+          facts.push({ id: rowId(pi, row.key), tab: t.key, tabLabel: t.key === 'overview' ? 'Overview' : t.label, group: g.group.label,
+            name: row.name ?? humanize(row.key), text: entryText(entry, r.labels) });
+        }
+      }
       if (t.key === 'overview') {
         overview.push(...hero(page, r, lay.hero), ...cards);
         const st = dataStatus(page, r.labels, r.terms);
@@ -180,8 +223,9 @@ export function describePage(r: DescribeResponse, cfg: Config, wantTab: string |
         else tabs.push({ key: t.key, label: t.label, render: () => h('div', { class: 'cards' }, cards) });
       }
     }
-  }
+  });
   if (overview.length) tabs.unshift({ key: 'overview', label: 'Overview', render: () => h('div', { class: 'cards' }, overview) });
+  const facted = tabs.length;
   tabs.push({ key: 'properties', label: 'All properties', count: r.source !== 'missing' ? r.counts.out : undefined, render: () => lazyTriples(r.iri, r.env, 'out') });
   tabs.push({ key: 'incoming', label: 'Incoming links', count: r.source !== 'missing' ? r.counts.in : undefined, render: () => lazyTriples(r.iri, r.env, 'in') });
   tabs.push({ key: 'graph', label: 'Graph', render: () => graphView(r.iri, r.env) });
@@ -205,12 +249,19 @@ export function describePage(r: DescribeResponse, cfg: Config, wantTab: string |
   bar.append(...buttons);
   panel.id = 'tab-panel';
   const rendered = new Map<string, Node>();
+  // The side menu only where the page has class tabs to search and lens.
+  const menu = facted ? sideMenu(facts, (f) => {
+    const t = tabs.find((x) => x.key === f.tab);
+    if (t && t !== current) select(t, true);
+    flash(document.getElementById(f.id));
+  }, (name, on) => article.classList.toggle(`lens-${name}`, on)) : null;
   function select(t: Tab, user: boolean) {
     current = t;
     buttons.forEach((b, i) => { b.setAttribute('aria-selected', String(tabs[i] === t)); b.tabIndex = tabs[i] === t ? 0 : -1; });
     panel.setAttribute('aria-labelledby', `tab-${t.key}`);
     if (!rendered.has(t.key)) rendered.set(t.key, t.render());
     panel.replaceChildren(rendered.get(t.key)!);
+    menu?.setSections(sections.get(t.key) ?? []);
     if (user) onTab(t.key);
   }
   select(current, false);
@@ -219,7 +270,9 @@ export function describePage(r: DescribeResponse, cfg: Config, wantTab: string |
   if (r.source === 'missing') notes.push(h('p', { class: 'note' }, 'ERA\'s data holds nothing about this IRI in this environment.'));
   else if (!r.pages.length && r.classes.length) notes.push(h('p', { class: 'note muted' }, 'No describe shape for this class yet: All properties lists everything known about it.'));
 
-  return h('article', { class: 'page' }, header(r, cfg, badges), notes, bar, panel);
+  const article = h('article', { class: `page${menu ? ' with-menu' : ''}` }, header(r, cfg, badges), notes,
+    menu ? h('div', { class: 'page-body' }, menu.el, h('div', { class: 'page-main' }, bar, panel)) : [bar, panel]);
+  return article;
 }
 
 export function backLink(href = '/'): Node {

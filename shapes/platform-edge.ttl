@@ -66,4 +66,4 @@ shape:platform-edge
     sh:property [ sh:path era:areaBoardingAid ; sh:name "Range of use of the boarding aid" ; sh:group shape:pe-platform ; sh:order 40 ] ;
     sh:property [ sh:path era:assistanceStartingTrain ; sh:name "Assistance for starting train" ; sh:group shape:pe-platform ; sh:order 50 ] ;
     sh:property [ sh:path era:hasPlatformCurvature ; sh:name "Curvature" ; sh:group shape:pe-platform ; sh:order 60 ] ;
-    sh:property [ sh:path era:tenClassification ; sh:name "TEN classification" ; sh:group shape:pe-platform ; sh:order 70 ] .
+    sh:property [ sh:path era:tenClassification ; sh:name "TEN classification" ; sh:group shape:pe-platform ; sh:order 70 ; dash:viewer rd:SymbolViewer ; rd:symbol "ten-level" ] .
