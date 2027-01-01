@@ -74,6 +74,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker compose config -q
       - run: docker compose build
+      - name: The API may write its sitemaps to their volume
+        run: docker compose run --rm --no-deps describe-api touch /var/cache/describe/sitemaps/test
       - name: Search engine settings written at start (docs/seo.md)
         run: |
           img=ghcr.io/matdata-eu/rinf-describe-web:latest
